@@ -1,0 +1,757 @@
+@model MvcProject.ViewModels.Projects.ProjectDetailsViewModel
+@using MvcProject.Models.Enums
+@{
+    ViewData["Title"] = "Project Details";
+
+    // E23: Priority badge helper
+    string GetPriorityBadgeClass(TaskPriority p) => p switch {
+        TaskPriority.High => "bg-danger bg-opacity-10 text-danger",
+        TaskPriority.Medium => "bg-warning bg-opacity-10 text-warning",
+        _ => "bg-secondary bg-opacity-10 text-secondary"
+    };
+    string GetPriorityIcon(TaskPriority p) => p switch {
+        TaskPriority.High => "keyboard_double_arrow_up",
+        TaskPriority.Medium => "drag_handle",
+        _ => "keyboard_double_arrow_down"
+    };
+
+    // E24: Deadline urgency helper
+    string GetDeadlineClass(DateTime? deadline) {
+        if (deadline == null) return "text-muted-light";
+        var days = (deadline.Value.Date - DateTime.Today).Days;
+        if (days < 0) return "text-danger fw-semibold";     // overdue
+        if (days == 0) return "text-warning fw-semibold";    // due today
+        if (days <= 2) return "text-warning";                // due soon
+        return "text-muted-light";
+    }
+    string GetDeadlineIcon(DateTime? deadline) {
+        if (deadline == null) return "calendar_today";
+        var days = (deadline.Value.Date - DateTime.Today).Days;
+        if (days < 0) return "warning";
+        if (days == 0) return "alarm";
+        return "calendar_today";
+    }
+}
+
+<div class="mx-auto pb-5" style="max-width: 1200px;">
+    <!-- Project Header -->
+    <div class="d-flex flex-column flex-sm-row align-items-sm-start justify-content-between gap-3 mb-4">
+        <div>
+            <div class="d-flex align-items-center gap-3 mb-2">
+                <h1 class="fs-3 fs-sm-2 font-display fw-bold text-dark mb-0 tracking-tight">@Model.Title</h1>
+                <span class="badge rounded-pill fw-semibold" style="background-color: #FEF3C7; color: #92400E;">@Model.CompletionPercentage%</span>
+            </div>
+            <p class="text-muted-light small mb-0" style="max-width: 42rem;">
+                @Model.Description
+            </p>
+        </div>
+        
+        <div class="d-flex align-items-center gap-2 align-self-start">
+            <div class="d-none d-sm-flex align-items-center me-2">
+                @{
+                    var displayMembers = Model.Members.Take(3).ToList();
+                    var remaining = Model.Members.Count - displayMembers.Count;
+                }
+                @for (var mi = 0; mi < displayMembers.Count; mi++)
+                {
+                    var member = displayMembers[mi];
+                    var zIndex = displayMembers.Count - mi;
+                    var ml = mi > 0 ? "margin-left: -8px;" : "";
+                    @if (!string.IsNullOrEmpty(member.ProfilePictureUrl))
+                    {
+                        <img src="@member.ProfilePictureUrl" alt="@member.FullName" title="@member.FullName"
+                             class="rounded-circle border border-2 border-white object-fit-cover"
+                             style="width: 32px; height: 32px; @ml z-index: @zIndex;" />
+                    }
+                    else
+                    {
+                        <div class="rounded-circle border border-2 border-white d-flex align-items-center justify-content-center text-white fw-bold bg-primary"
+                             style="width: 32px; height: 32px; @ml z-index: @zIndex; font-size: 12px;"
+                             title="@member.FullName">
+                            @member.FirstName.Substring(0, 1).ToUpper()
+                        </div>
+                    }
+                }
+                @if (remaining > 0)
+                {
+                    <div class="rounded-circle border border-2 border-white bg-light d-flex align-items-center justify-content-center text-muted fw-medium"
+                         style="width: 32px; height: 32px; margin-left: -8px; font-size: 12px; z-index: 0;">+@remaining</div>
+                }
+            </div>
+            @if (Model.IsCurrentUserAdmin)
+            {
+                <a asp-controller="Projects" asp-action="Members" asp-route-projectId="@Model.ProjectId" class="btn btn-outline-primary fw-semibold font-display shadow-sm" style="font-size: 0.875rem;">
+                    Members
+                </a>
+                <button type="button" class="btn btn-light bg-surface-light border-border-light text-dark fw-semibold font-display shadow-sm" style="font-size: 0.875rem;" data-bs-toggle="modal" data-bs-target="#editProjectModal">
+                    Edit Project
+                </button>
+                <button type="button" class="btn btn-danger fw-semibold font-display shadow-sm" style="font-size: 0.875rem;" data-bs-toggle="modal" data-bs-target="#deleteProjectModal">
+                    Delete Project
+                </button>
+
+            }
+            @if (Model.IsCanCreateTask)
+            {
+                <a asp-controller="ProjectTask"
+                       asp-action="Create"
+                       asp-route-projectId="@Model.ProjectId"
+                       class="btn btn-outline-success fw-semibold font-display shadow-sm"
+                       style="font-size: 0.875rem;">
+                    Create Task
+                </a>
+            }
+        </div>
+    </div>
+
+    <div class="bg-surface-light rounded-3 border border-border-light p-3 p-sm-4 shadow-soft mb-4">
+        <div class="d-flex align-items-center justify-content-between mb-2">
+            <span class="small text-muted-light">Task Completion</span>
+            <span class="small fw-semibold text-dark">@Model.CompletedTasks / @Model.TotalTasks</span>
+        </div>
+        <div class="progress w-100 bg-border-light rounded-pill" style="height: 6px;">
+            <div class="progress-bar bg-primary rounded-pill" role="progressbar" style="width: @Model.CompletionPercentage%;" aria-valuenow="@Model.CompletionPercentage" aria-valuemin="0" aria-valuemax="100"></div>
+        </div>
+    </div>
+
+    <!-- Status Preview Summary -->
+    <div class="row g-3 mb-4">
+        <div class="col-12 col-sm-6 col-xl-3">
+            <div class="bg-surface-light border border-border-light rounded-4 p-3 shadow-soft d-flex align-items-center gap-3">
+                <div class="rounded-circle bg-secondary bg-opacity-10 d-flex align-items-center justify-content-center" style="width: 40px; height: 40px;">
+                    <span class="material-symbols-outlined text-secondary fs-5">assignment_late</span>
+                </div>
+                <div>
+                    <div class="extra-small fw-bold text-muted-light text-uppercase tracking-wider">To Do</div>
+                    <div class="fs-5 fw-bold text-dark">@Model.ToDoTasks.Count</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-12 col-sm-6 col-xl-3">
+            <div class="bg-surface-light border border-border-light rounded-4 p-3 shadow-soft d-flex align-items-center gap-3">
+                <div class="rounded-circle bg-primary bg-opacity-10 d-flex align-items-center justify-content-center" style="width: 40px; height: 40px;">
+                    <span class="material-symbols-outlined text-primary fs-5">pending_actions</span>
+                </div>
+                <div>
+                    <div class="extra-small fw-bold text-muted-light text-uppercase tracking-wider">In Progress</div>
+                    <div class="fs-5 fw-bold text-dark">@Model.InProgressTasks.Count</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-12 col-sm-6 col-xl-3">
+            <div class="bg-surface-light border border-border-light rounded-4 p-3 shadow-soft d-flex align-items-center gap-3">
+                <div class="rounded-circle bg-opacity-10 d-flex align-items-center justify-content-center" style="width: 40px; height: 40px; background-color: rgba(168, 85, 247, 0.1);">
+                    <span class="material-symbols-outlined fs-5" style="color: #A855F7;">rate_review</span>
+                </div>
+                <div>
+                    <div class="extra-small fw-bold text-muted-light text-uppercase tracking-wider">Review</div>
+                    <div class="fs-5 fw-bold text-dark">@Model.ReviewTasks.Count</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-12 col-sm-6 col-xl-3">
+            <div class="bg-surface-light border border-border-light rounded-4 p-3 shadow-soft d-flex align-items-center gap-3">
+                <div class="rounded-circle bg-success bg-opacity-10 d-flex align-items-center justify-content-center" style="width: 40px; height: 40px;">
+                    <span class="material-symbols-outlined text-success fs-5">task_alt</span>
+                </div>
+                <div>
+                    <div class="extra-small fw-bold text-muted-light text-uppercase tracking-wider">Completed</div>
+                    <div class="fs-5 fw-bold text-dark">@Model.DoneTasks.Count</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+<div class="modal fade" id="editProjectModal" tabindex="-1" aria-labelledby="editProjectModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-soft rounded-4">
+            <div class="modal-header border-bottom border-border-light">
+                <h5 class="modal-title font-display fw-bold text-dark" id="editProjectModalLabel">Edit Project</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form asp-controller="Projects" asp-action="EditProject" asp-route-projectId="@Model.ProjectId" method="post">
+                <input type="hidden" asp-for="EditProject.Id" />
+
+                <div class="modal-body d-flex flex-column gap-3">
+                    <div asp-validation-summary="ModelOnly" class="text-danger small"></div>
+
+                    <div>
+                        <label asp-for="EditProject.Title" class="form-label fw-semibold text-dark"></label>
+                        <input asp-for="EditProject.Title" class="form-control" />
+                        <span asp-validation-for="EditProject.Title" class="text-danger small"></span>
+                    </div>
+
+                    <div>
+                        <label asp-for="EditProject.Description" class="form-label fw-semibold text-dark"></label>
+                        <textarea asp-for="EditProject.Description" class="form-control" rows="4"></textarea>
+                        <span asp-validation-for="EditProject.Description" class="text-danger small"></span>
+                    </div>
+                </div>
+
+                <div class="modal-footer border-top border-border-light">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="deleteProjectModal" tabindex="-1" aria-labelledby="deleteProjectModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-soft rounded-4">
+            <div class="modal-header border-bottom border-border-light">
+                <h5 class="modal-title font-display fw-bold text-dark" id="deleteProjectModalLabel">Delete Project</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+
+            <div class="modal-body">
+                <p class="mb-0 text-muted-light">Are you sure you want to delete this project? This action cannot be undone.</p>
+            </div>
+
+            <div class="modal-footer border-top border-border-light">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                <form asp-controller="Projects" asp-action="DeleteProject" asp-route-projectId="@Model.ProjectId" method="post">
+                    <button type="submit" class="btn btn-danger">Delete</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+    <!-- Board Section Heading -->
+    <div class="d-flex align-items-center justify-content-between border-bottom border-border-light mb-4 pb-3">
+        <h2 class="font-display fw-semibold text-dark fs-5 mb-0 d-flex align-items-center gap-2">
+            <span class="material-symbols-outlined text-primary fs-5">view_kanban</span>
+            Task Board
+        </h2>
+        <span class="badge bg-primary bg-opacity-10 text-primary rounded-pill fw-semibold px-3 py-1" style="font-size: 0.75rem;">
+            @Model.TotalTasks tasks
+        </span>
+    </div>
+
+    <!-- E20: Kanban Filters -->
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-4">
+        <span class="material-symbols-outlined text-muted-light" style="font-size: 18px;">filter_list</span>
+        <select id="kanban-filter-priority" class="form-select form-select-sm bg-surface-light border-border-light text-dark rounded-3 shadow-none" style="width: auto; min-width: 130px; font-size: 0.8rem;">
+            <option value="">All Priorities</option>
+            <option value="High">High</option>
+            <option value="Medium">Medium</option>
+            <option value="Low">Low</option>
+        </select>
+        <select id="kanban-filter-assignee" class="form-select form-select-sm bg-surface-light border-border-light text-dark rounded-3 shadow-none" style="width: auto; min-width: 160px; font-size: 0.8rem;">
+            <option value="">All Assignees</option>
+            @foreach (var member in Model.Members)
+            {
+                <option value="@member.FullName">@member.FullName</option>
+            }
+            <option value="Unassigned">Unassigned</option>
+        </select>
+        <button type="button" id="kanban-filter-clear" class="btn btn-sm btn-light border-border-light rounded-3 text-muted-light d-none" style="font-size: 0.8rem;">
+            <span class="material-symbols-outlined" style="font-size: 14px; vertical-align: middle;">close</span> Clear
+        </button>
+        <span id="kanban-filter-count" class="text-muted-light small ms-auto d-none"></span>
+    </div>
+
+    <!-- Kanban Board Container -->
+    <div class="d-flex flex-row gap-4 overflow-x-auto pb-4 align-items-start" style="min-height: 60vh;">
+        
+        <!-- To Do Column -->
+        <div class="d-flex flex-column gap-3 flex-shrink-0" style="width: 320px;">
+            <div class="d-flex align-items-center justify-content-between px-1">
+                <h3 class="font-display fw-semibold text-dark fs-6 mb-0 d-flex align-items-center gap-2">
+                    <span class="rounded-circle bg-secondary" style="width: 8px; height: 8px;"></span>
+                    To Do
+                    <span class="text-muted-light fw-normal small ms-1" id="count-todo">@Model.ToDoTasks.Count</span>
+                </h3>
+            </div>
+            
+            <div class="d-flex flex-column gap-3 h-100 sortable-column pb-5" data-status="0" style="min-height: 150px;">
+                @foreach (var task in Model.ToDoTasks)
+                {
+                    <div class="task-card bg-surface-light rounded-3 shadow-soft border border-border-light p-3 transition-all" data-task-id="@task.Id" data-priority="@task.Priority" data-assignee="@(task.AssigneeName ?? "Unassigned")" style="cursor: grab;">
+                        <button type="button" onclick="openTaskDrawer(@task.Id, @Model.ProjectId)" class="text-decoration-none d-block w-100 text-start border-0 bg-transparent p-0">
+                            <div class="d-flex align-items-center justify-content-between mb-2">
+                                <p class="fw-medium small text-dark mb-0 lh-sm transition-colors">@task.Title</p>
+                                <span class="badge @GetPriorityBadgeClass(task.Priority) rounded-pill d-flex align-items-center gap-1 ms-2 flex-shrink-0" style="font-size: 9px; padding: 3px 7px;">
+                                    <span class="material-symbols-outlined" style="font-size: 11px;">@GetPriorityIcon(task.Priority)</span>
+                                    @task.Priority
+                                </span>
+                            </div>
+                            <div class="d-flex align-items-center justify-content-between mt-3">
+                                <div class="d-flex ms-0 align-items-center gap-1 small @GetDeadlineClass(task.Deadline)" style="font-size: 11px;">
+                                    <span class="material-symbols-outlined" style="font-size: 13px;">@GetDeadlineIcon(task.Deadline)</span>
+                                    @(task.Deadline?.ToString("MMM dd") ?? "No deadline")
+                                </div>
+                                @if (!string.IsNullOrWhiteSpace(task.AssigneeAvatarUrl))
+                                {
+                                    <img src="@task.AssigneeAvatarUrl" alt="Assignee" title="@task.AssigneeName" loading="lazy" class="rounded-circle border border-border-light" style="width: 24px; height: 24px; object-fit: cover;">
+                                }
+                                else
+                                {
+                                    <div class="rounded-circle bg-light border border-border-light border-dashed d-flex align-items-center justify-content-center text-muted-light" title="@task.AssigneeName" style="width: 24px; height: 24px;">
+                                        <span class="material-symbols-outlined" style="font-size: 12px;">person</span>
+                                    </div>
+                                }
+                            </div>
+                        </button>
+                    </div>
+                }
+            </div>
+
+            <!-- Inline Create Input -->
+            <div class="mt-2 px-1" id="inline-create-container">
+                <div class="d-flex gap-2 mb-2 d-none" id="inline-create-form" style="position: relative;">
+                    <input type="text" id="inline-task-title" class="form-control form-control-sm border-border-light" placeholder="What needs to be done?" autocomplete="off">
+                    <button type="button" class="btn btn-primary btn-sm px-2 py-0 d-flex align-items-center" id="save-inline-btn" onclick="saveInlineTask()"><span class="material-symbols-outlined" style="font-size: 16px;">arrow_upward</span></button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm px-2 py-0 d-flex align-items-center" id="cancel-inline-btn" onclick="cancelInlineTask()"><span class="material-symbols-outlined" style="font-size: 16px;">close</span></button>
+                </div>
+                <button type="button" class="btn btn-link text-decoration-none text-muted p-0 d-flex align-items-center gap-1 btn-sm fw-medium shadow-none w-100 text-start" id="show-inline-btn" onclick="showInlineTaskForm()" style="color: #64748b !important;">
+                    <span class="material-symbols-outlined fs-6">add</span> Add a task
+                </button>
+            </div>
+        </div>
+
+        <!-- In Progress Column -->
+        <div class="d-flex flex-column gap-3 flex-shrink-0" style="width: 320px;">
+            <div class="d-flex align-items-center justify-content-between px-1">
+                <h3 class="font-display fw-semibold text-dark fs-6 mb-0 d-flex align-items-center gap-2">
+                    <span class="rounded-circle bg-primary" style="width: 8px; height: 8px;"></span>
+                    In Progress
+                    <span class="text-muted-light fw-normal small ms-1" id="count-inprogress">@Model.InProgressTasks.Count</span>
+                </h3>
+            </div>
+            
+            <div class="d-flex flex-column gap-3 h-100 sortable-column pb-5" data-status="1" style="min-height: 150px;">
+                @foreach (var task in Model.InProgressTasks)
+                {
+                    <div class="task-card bg-surface-light rounded-3 shadow-soft border border-border-light p-3 transition-all" data-task-id="@task.Id" data-priority="@task.Priority" data-assignee="@(task.AssigneeName ?? "Unassigned")" style="cursor: grab;">
+                        <button type="button" onclick="openTaskDrawer(@task.Id, @Model.ProjectId)" class="text-decoration-none d-block w-100 text-start border-0 bg-transparent p-0">
+                            <div class="d-flex align-items-center justify-content-between mb-2">
+                                <p class="fw-medium small text-dark mb-0 lh-sm transition-colors">@task.Title</p>
+                                <span class="badge @GetPriorityBadgeClass(task.Priority) rounded-pill d-flex align-items-center gap-1 ms-2 flex-shrink-0" style="font-size: 9px; padding: 3px 7px;">
+                                    <span class="material-symbols-outlined" style="font-size: 11px;">@GetPriorityIcon(task.Priority)</span>
+                                    @task.Priority
+                                </span>
+                            </div>
+                            <div class="d-flex align-items-center justify-content-between mt-3">
+                                <div class="d-flex ms-0 align-items-center gap-1 small @GetDeadlineClass(task.Deadline)" style="font-size: 11px;">
+                                    <span class="material-symbols-outlined" style="font-size: 13px;">@GetDeadlineIcon(task.Deadline)</span>
+                                    @(task.Deadline?.ToString("MMM dd") ?? "No deadline")
+                                </div>
+                                @if (!string.IsNullOrWhiteSpace(task.AssigneeAvatarUrl))
+                                {
+                                    <img src="@task.AssigneeAvatarUrl" alt="Assignee" title="@task.AssigneeName" loading="lazy" class="rounded-circle border border-border-light" style="width: 24px; height: 24px; object-fit: cover;">
+                                }
+                                else
+                                {
+                                    <div class="rounded-circle bg-light border border-border-light border-dashed d-flex align-items-center justify-content-center text-muted-light" title="@task.AssigneeName" style="width: 24px; height: 24px;">
+                                        <span class="material-symbols-outlined" style="font-size: 12px;">person</span>
+                                    </div>
+                                }
+                            </div>
+                        </button>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <!-- Review Column -->
+        <div class="d-flex flex-column gap-3 flex-shrink-0" style="width: 320px;">
+            <div class="d-flex align-items-center justify-content-between px-1">
+                <h3 class="font-display fw-semibold text-dark fs-6 mb-0 d-flex align-items-center gap-2">
+                    <span class="rounded-circle" style="background-color: #A855F7; width: 8px; height: 8px;"></span>
+                    Review
+                    <span class="text-muted-light fw-normal small ms-1" id="count-review">@Model.ReviewTasks.Count</span>
+                </h3>
+            </div>
+            
+            <div class="d-flex flex-column gap-3 h-100 sortable-column pb-5" data-status="2" style="min-height: 150px;">
+                @foreach (var task in Model.ReviewTasks)
+                {
+                    <div class="task-card bg-surface-light rounded-3 shadow-soft border border-border-light p-3 transition-all" data-task-id="@task.Id" data-priority="@task.Priority" data-assignee="@(task.AssigneeName ?? "Unassigned")" style="cursor: grab;">
+                        <button type="button" onclick="openTaskDrawer(@task.Id, @Model.ProjectId)" class="text-decoration-none d-block w-100 text-start border-0 bg-transparent p-0">
+                            <div class="d-flex align-items-center justify-content-between mb-2">
+                                <p class="fw-medium small text-dark mb-0 lh-sm transition-colors">@task.Title</p>
+                                <span class="badge @GetPriorityBadgeClass(task.Priority) rounded-pill d-flex align-items-center gap-1 ms-2 flex-shrink-0" style="font-size: 9px; padding: 3px 7px;">
+                                    <span class="material-symbols-outlined" style="font-size: 11px;">@GetPriorityIcon(task.Priority)</span>
+                                    @task.Priority
+                                </span>
+                            </div>
+                            <div class="d-flex align-items-center justify-content-between mt-3">
+                                <div class="d-flex ms-0 align-items-center gap-1 small @GetDeadlineClass(task.Deadline)" style="font-size: 11px;">
+                                    <span class="material-symbols-outlined" style="font-size: 13px;">@GetDeadlineIcon(task.Deadline)</span>
+                                    @(task.Deadline?.ToString("MMM dd") ?? "No deadline")
+                                </div>
+                                @if (!string.IsNullOrWhiteSpace(task.AssigneeAvatarUrl))
+                                {
+                                    <img src="@task.AssigneeAvatarUrl" alt="Assignee" title="@task.AssigneeName" loading="lazy" class="rounded-circle border border-border-light" style="width: 24px; height: 24px; object-fit: cover;">
+                                }
+                                else
+                                {
+                                    <div class="rounded-circle bg-light border border-border-light border-dashed d-flex align-items-center justify-content-center text-muted-light" title="@task.AssigneeName" style="width: 24px; height: 24px;">
+                                        <span class="material-symbols-outlined" style="font-size: 12px;">person</span>
+                                    </div>
+                                }
+                            </div>
+                        </button>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <!-- Done Column -->
+        <div class="d-flex flex-column gap-3 flex-shrink-0" style="width: 320px;">
+            <div class="d-flex align-items-center justify-content-between px-1">
+                <h3 class="font-display fw-semibold text-dark fs-6 mb-0 d-flex align-items-center gap-2">
+                    <span class="rounded-circle bg-success" style="width: 8px; height: 8px;"></span>
+                    Done
+                    <span class="text-muted-light fw-normal small ms-1" id="count-done">@Model.DoneTasks.Count</span>
+                </h3>
+            </div>
+            
+            <div class="d-flex flex-column gap-3 h-100 sortable-column pb-5" data-status="3" style="min-height: 150px;">
+                @foreach (var task in Model.DoneTasks)
+                {
+                    <div class="task-card bg-surface-light rounded-3 shadow-soft border border-border-light p-3 opacity-75 transition-all" data-task-id="@task.Id" data-priority="@task.Priority" data-assignee="@(task.AssigneeName ?? "Unassigned")" style="cursor: grab;">
+                        <button type="button" onclick="openTaskDrawer(@task.Id, @Model.ProjectId)" class="text-decoration-none d-block w-100 text-start border-0 bg-transparent p-0">
+                            <div class="d-flex align-items-center justify-content-between mb-2">
+                                <p class="fw-medium small text-dark mb-0 lh-sm transition-colors text-decoration-line-through">@task.Title</p>
+                                <span class="badge @GetPriorityBadgeClass(task.Priority) rounded-pill d-flex align-items-center gap-1 ms-2 flex-shrink-0" style="font-size: 9px; padding: 3px 7px;">
+                                    <span class="material-symbols-outlined" style="font-size: 11px;">@GetPriorityIcon(task.Priority)</span>
+                                    @task.Priority
+                                </span>
+                            </div>
+                            <div class="d-flex align-items-center justify-content-between mt-3">
+                                <div class="d-flex ms-0 align-items-center gap-1 small text-muted-light" style="font-size: 11px;">
+                                    <span class="material-symbols-outlined" style="font-size: 13px;">check_circle</span>
+                                    @(task.Deadline?.ToString("MMM dd") ?? "No deadline")
+                                </div>
+                                @if (!string.IsNullOrWhiteSpace(task.AssigneeAvatarUrl))
+                                {
+                                    <img src="@task.AssigneeAvatarUrl" alt="Assignee" title="@task.AssigneeName" loading="lazy" class="rounded-circle border border-border-light" style="width: 24px; height: 24px; object-fit: cover;">
+                                }
+                                else
+                                {
+                                    <div class="rounded-circle bg-light border border-border-light border-dashed d-flex align-items-center justify-content-center text-muted-light" title="@task.AssigneeName" style="width: 24px; height: 24px;">
+                                        <span class="material-symbols-outlined" style="font-size: 12px;">person</span>
+                                    </div>
+                                }
+                            </div>
+                        </button>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Task Offcanvas Drawer -->
+<div class="offcanvas offcanvas-end shadow-lg border-start-0" tabindex="-1" id="taskDetailCanvas" aria-labelledby="taskDetailCanvasLabel" style="width: 50vw; min-width: 400px; max-width: 100vw;">
+    <div class="offcanvas-header border-bottom border-border-light py-3 bg-surface-light">
+        <h5 class="offcanvas-title font-display fw-bold text-dark fs-5 flex-grow-1" id="taskDetailCanvasLabel"></h5>
+        
+        <div class="d-flex gap-2">
+             <a href="#" id="canvas-full-page-btn" class="btn btn-outline-secondary btn-sm px-2 py-1 d-flex align-items-center shadow-sm" title="Open full page">
+                 <span class="material-symbols-outlined" style="font-size: 18px;">open_in_new</span>
+             </a>
+             <button type="button" class="btn-close shadow-none" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+        </div>
+    </div>
+    <div class="offcanvas-body p-0 bg-white position-relative overflow-y-auto" id="taskDetailCanvasBody">
+        <div id="canvas-loading" class="p-4">
+            <div class="d-flex align-items-center gap-3 mb-4">
+                <div class="skeleton-circle" style="width: 36px; height: 36px;"></div>
+                <div class="flex-grow-1">
+                    <div class="skeleton-line w-50 mb-2"></div>
+                    <div class="skeleton-line w-25" style="height: 8px;"></div>
+                </div>
+            </div>
+            <div class="skeleton-line w-75 mb-3" style="height: 16px;"></div>
+            <div class="d-flex gap-2 mb-4">
+                <div class="skeleton-line" style="width: 80px; height: 24px; border-radius: 12px;"></div>
+                <div class="skeleton-line" style="width: 100px; height: 24px; border-radius: 12px;"></div>
+                <div class="skeleton-line" style="width: 90px; height: 24px; border-radius: 12px;"></div>
+            </div>
+            <div class="skeleton-block mb-3" style="height: 80px;"></div>
+            <div class="skeleton-line w-25 mb-3" style="height: 14px;"></div>
+            <div class="d-flex align-items-start gap-3 mb-3">
+                <div class="skeleton-circle flex-shrink-0" style="width: 32px; height: 32px;"></div>
+                <div class="flex-grow-1">
+                    <div class="skeleton-line w-50 mb-2"></div>
+                    <div class="skeleton-block" style="height: 40px;"></div>
+                </div>
+            </div>
+            <div class="d-flex align-items-start gap-3">
+                <div class="skeleton-circle flex-shrink-0" style="width: 32px; height: 32px;"></div>
+                <div class="flex-grow-1">
+                    <div class="skeleton-line w-50 mb-2"></div>
+                    <div class="skeleton-block" style="height: 40px;"></div>
+                </div>
+            </div>
+        </div>
+        <div id="canvas-content-container" class="d-none"></div>
+    </div>
+</div>
+
+@Html.AntiForgeryToken()
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js"></script>
+    <!-- Initialize bootstrap offcanvas globally or manually -->
+    <script>
+        let taskDrawer = null;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            // Include anti-forgery token in Fetch requests
+            const getAntiForgeryToken = () => document.querySelector('input[name="__RequestVerificationToken"]')?.value;
+            
+            try {
+                // Initialize Offcanvas
+                const canvasEl = document.getElementById('taskDetailCanvas');
+                if (canvasEl) {
+                    taskDrawer = new bootstrap.Offcanvas(canvasEl);
+                    console.log('Offcanvas initialized successfully.');
+                } else {
+                    console.error('Offcanvas element not found.');
+                }
+            } catch (err) {
+                console.error('Error initializing Offcanvas:', err);
+            }
+
+            try {
+                // Initialize Sortable on all columns
+                if (typeof Sortable !== 'undefined') {
+                    var columns = document.querySelectorAll('.sortable-column');
+                    columns.forEach(function(column) {
+                        new Sortable(column, {
+                            group: 'kanban',
+                            animation: 150,
+                            ghostClass: 'opacity-50',
+                            onEnd: function (evt) {
+                                var itemEl = evt.item;
+                                var newColumn = evt.to;
+                                var oldColumn = evt.from;
+                                var taskId = itemEl.getAttribute('data-task-id');
+                                var newStatus = newColumn.getAttribute('data-status');
+                                
+                                if(oldColumn !== newColumn) {
+                                    document.getElementById('count-todo').textContent = document.querySelector('.sortable-column[data-status="0"]').children.length;
+                                    document.getElementById('count-inprogress').textContent = document.querySelector('.sortable-column[data-status="1"]').children.length;
+                                    document.getElementById('count-review').textContent = document.querySelector('.sortable-column[data-status="2"]').children.length;
+                                    document.getElementById('count-done').textContent = document.querySelector('.sortable-column[data-status="3"]').children.length;
+                                    
+                                    fetch('/ProjectTask/AjaxUpdateStatus', {
+                                        method: 'POST',
+                                        headers: {
+                                            'Content-Type': 'application/x-www-form-urlencoded',
+                                            'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]')?.value || ''
+                                        },
+                                        body: new URLSearchParams({
+                                            id: taskId,
+                                            projectId: @Model.ProjectId,
+                                            status: newStatus
+                                        })
+                                    }).then(res => {
+                                        if(!res.ok) {
+                                            console.error("Failed to update status");
+                                            VelocityToast.error("Error saving status change.");
+                                        }
+                                    }).catch(err => {
+                                        console.error("Network error during status update", err);
+                                    });
+                                }
+                            }
+                        });
+                    });
+                    console.log('SortableJS initialized successfully.');
+                } else {
+                    console.warn('SortableJS library is not loaded. Drag and Drop will be disabled.');
+                }
+            } catch (err) {
+                console.error('Error initializing Sortable:', err);
+            }
+        });
+
+        function showInlineTaskForm() {
+            const showBtn = document.getElementById('show-inline-btn');
+            const inlineForm = document.getElementById('inline-create-form');
+            const inlineInput = document.getElementById('inline-task-title');
+            if (showBtn && inlineForm && inlineInput) {
+                showBtn.classList.add('d-none');
+                inlineForm.classList.remove('d-none');
+                inlineInput.focus();
+            }
+        }
+
+        function cancelInlineTask() {
+            const showBtn = document.getElementById('show-inline-btn');
+            const inlineForm = document.getElementById('inline-create-form');
+            const inlineInput = document.getElementById('inline-task-title');
+            if (showBtn && inlineForm && inlineInput) {
+                inlineForm.classList.add('d-none');
+                showBtn.classList.remove('d-none');
+                inlineInput.value = '';
+            }
+        }
+
+        async function saveInlineTask() {
+            const inlineInput = document.getElementById('inline-task-title');
+            const saveBtn = document.getElementById('save-inline-btn');
+            const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
+            const title = inlineInput.value.trim();
+            if (!title) return;
+            
+            inlineInput.disabled = true;
+            saveBtn.disabled = true;
+
+            try {
+                const res = await fetch('/ProjectTask/AjaxCreate', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded',
+                        'RequestVerificationToken': token
+                    },
+                    body: new URLSearchParams({
+                        Title: title,
+                        ProjectId: @Model.ProjectId,
+                        Status: 'ToDo',
+                        Priority: 'Medium'
+                    })
+                });
+                
+                if (res.ok) {
+                    inlineInput.value = '';
+                    setTimeout(() => location.reload(), 300);
+                } else {
+                    VelocityToast.error("Failed to create task");
+                }
+            } catch(err) {
+                console.error(err);
+            } finally {
+                inlineInput.disabled = false;
+                saveBtn.disabled = false;
+                inlineInput.focus();
+            }
+        }
+
+        // Add keyboard entry support
+        document.addEventListener('DOMContentLoaded', () => {
+            const inlineInput = document.getElementById('inline-task-title');
+            if (inlineInput) {
+                inlineInput.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') saveInlineTask();
+                    if (e.key === 'Escape') cancelInlineTask();
+                });
+            }
+        });
+
+        async function openTaskDrawer(taskId, projectId) {
+            console.log('openTaskDrawer called with', taskId, projectId);
+            try {
+                // Fallback to getOrCreateInstance if taskDrawer is somehow null
+                if (!taskDrawer) {
+                    const canvasEl = document.getElementById('taskDetailCanvas');
+                    taskDrawer = bootstrap.Offcanvas.getOrCreateInstance(canvasEl);
+                }
+                
+                // Show Drawer immediately in loading state
+                const loadingEl = document.getElementById('canvas-loading');
+                const contentEl = document.getElementById('canvas-content-container');
+                const fullPageBtn = document.getElementById('canvas-full-page-btn');
+                const labelEl = document.getElementById('taskDetailCanvasLabel');
+                
+                loadingEl.classList.remove('d-none');
+                contentEl.classList.add('d-none');
+                contentEl.innerHTML = '';
+                labelEl.textContent = 'Loading Task...';
+                fullPageBtn.href = `/ProjectTask/Detail?id=${taskId}&projectId=${projectId}`;
+                
+                taskDrawer.show();
+
+                const res = await fetch(`/ProjectTask/AjaxDetail?id=${taskId}&projectId=${projectId}`);
+                if (!res.ok) throw new Error('Failed to load task details');
+                
+                const html = await res.text();
+                contentEl.innerHTML = html;
+                
+                // Extract Title from partial view markup if needed, or leave it inside.
+                labelEl.textContent = `Task #${taskId}`;
+                
+                loadingEl.classList.add('d-none');
+                contentEl.classList.remove('d-none');
+                
+                // Execute inline scripts from the AJAX response
+                Array.from(contentEl.querySelectorAll('script')).forEach(oldScript => {
+                    const newScript = document.createElement('script');
+                    Array.from(oldScript.attributes).forEach(attr => newScript.setAttribute(attr.name, attr.value));
+                    newScript.appendChild(document.createTextNode(oldScript.innerHTML));
+                    oldScript.parentNode.replaceChild(newScript, oldScript);
+                });
+            } catch (err) {
+                console.error('Error opening task drawer:', err);
+                const contentEl = document.getElementById('canvas-content-container');
+                const loadingEl = document.getElementById('canvas-loading');
+                if (contentEl && loadingEl) {
+                    contentEl.innerHTML = '<div class="p-4 text-danger">Failed to load task data. Check console for details.</div>';
+                    loadingEl.classList.add('d-none');
+                    contentEl.classList.remove('d-none');
+                }
+            }
+        }
+    </script>
+
+    <!-- E20: Kanban Board Filtering -->
+    <script>
+        (function() {
+            var priorityFilter = document.getElementById('kanban-filter-priority');
+            var assigneeFilter = document.getElementById('kanban-filter-assignee');
+            var clearBtn = document.getElementById('kanban-filter-clear');
+            var countEl = document.getElementById('kanban-filter-count');
+
+            if (!priorityFilter || !assigneeFilter) return;
+
+            function applyFilters() {
+                var priority = priorityFilter.value;
+                var assignee = assigneeFilter.value;
+                var cards = document.querySelectorAll('[data-task-id]');
+                var shown = 0;
+                var total = cards.length;
+
+                cards.forEach(function(card) {
+                    var matchPriority = !priority || card.getAttribute('data-priority') === priority;
+                    var matchAssignee = !assignee || card.getAttribute('data-assignee') === assignee;
+                    if (matchPriority && matchAssignee) {
+                        card.style.display = '';
+                        shown++;
+                    } else {
+                        card.style.display = 'none';
+                    }
+                });
+
+                // Update column counts
+                var columns = document.querySelectorAll('.sortable-column');
+                columns.forEach(function(col) {
+                    var visibleCards = col.querySelectorAll('[data-task-id]:not([style*="display: none"])').length;
+                    var countSpan = col.parentElement.querySelector('[id^="count-"]');
+                    if (countSpan) countSpan.textContent = visibleCards;
+                });
+
+                // Show/hide clear button and count
+                var hasFilter = priority || assignee;
+                clearBtn.classList.toggle('d-none', !hasFilter);
+                countEl.classList.toggle('d-none', !hasFilter);
+                if (hasFilter) {
+                    countEl.textContent = 'Showing ' + shown + ' of ' + total + ' tasks';
+                }
+            }
+
+            priorityFilter.addEventListener('change', applyFilters);
+            assigneeFilter.addEventListener('change', applyFilters);
+            clearBtn.addEventListener('click', function() {
+                priorityFilter.value = '';
+                assigneeFilter.value = '';
+                applyFilters();
+            });
+        })();
+    </script>
+}

@@ -1,0 +1,90 @@
+@using MvcProject.Models.Enums
+@using TaskStatus = MvcProject.Models.Enums.TaskStatus
+@model MvcProject.Models.Domain.ProjectTask
+
+@{
+    var priorityClass = Model.Priority switch
+    {
+        TaskPriority.High => "high",
+        TaskPriority.Medium => "medium",
+        TaskPriority.Low => "low",
+        _ => "low"
+    };
+    
+    var isOverdue = Model.Deadline.HasValue && Model.Deadline.Value.Date < DateTime.Today && Model.Status != TaskStatus.Done;
+}
+
+<div class="kanban-task-card" data-task-id="@Model.Id" data-project-id="@Model.ProjectId">
+    <!-- Priority Indicator -->
+    <div class="task-priority @priorityClass"></div>
+    
+    <!-- Task Title -->
+    <div class="task-title">@Model.Title</div>
+    
+    <!-- Task Meta Information -->
+    <div class="task-meta">
+        <!-- Project -->
+        <div class="d-flex align-items-center gap-1">
+            <span class="material-symbols-outlined" style="font-size: 14px;">folder</span>
+            <span>@Model.Project.Title</span>
+        </div>
+        
+        <!-- Deadline -->
+        @if (Model.Deadline.HasValue)
+        {
+            <div class="d-flex align-items-center gap-1 @(isOverdue ? "task-overdue" : "")">
+                <span class="material-symbols-outlined" style="font-size: 14px;">@(isOverdue ? "warning" : "calendar_today")</span>
+                <span>@Model.Deadline.Value.ToString("MMM dd")</span>
+            </div>
+        }
+        
+        <!-- Assigned User -->
+        @if (Model.Assignee != null)
+        {
+            <div class="d-flex align-items-center gap-1">
+                <div class="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center" 
+                     style="width: 16px; height: 16px; font-size: 10px; font-weight: 600;">
+                    @(Model.Assignee.FirstName?.FirstOrDefault().ToString().ToUpper() ?? "U")
+                </div>
+                <span>@Model.Assignee.FirstName</span>
+            </div>
+        }
+    </div>
+    
+    <!-- Task Actions -->
+    <div class="task-actions position-absolute top-2 end-2" style="display: none;">
+        <div class="dropdown">
+            <button class="btn btn-sm btn-link text-muted-light p-0" data-bs-toggle="dropdown">
+                <span class="material-symbols-outlined fs-6">more_vert</span>
+            </button>
+            <ul class="dropdown-menu">
+                <li><a class="dropdown-item" href="@Url.Action("Detail", "ProjectTask", new { id = Model.Id, projectId = Model.ProjectId })">
+                    <span class="material-symbols-outlined fs-6 align-middle me-2">visibility</span>View Details
+                </a></li>
+                <li><a class="dropdown-item" href="@Url.Action("Edit", "ProjectTask", new { id = Model.Id, projectId = Model.ProjectId })">
+                    <span class="material-symbols-outlined fs-6 align-middle me-2">edit</span>Edit Task
+                </a></li>
+                <li><hr class="dropdown-divider"></li>
+                <li>
+                    <button type="button" class="dropdown-item text-danger d-flex align-items-center w-100 border-0 bg-transparent py-2 px-3" data-kanban-delete data-task-id="@Model.Id" data-project-id="@Model.ProjectId">
+                        <span class="material-symbols-outlined fs-6 align-middle me-2">delete</span>Delete Task
+                    </button>
+                </li>
+            </ul>
+        </div>
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const card = document.querySelector('.kanban-task-card[data-task-id="@Model.Id"]');
+        if (card) {
+            card.addEventListener('mouseenter', function() {
+                this.querySelector('.task-actions').style.display = 'block';
+            });
+            card.addEventListener('mouseleave', function() {
+                this.querySelector('.task-actions').style.display = 'none';
+            });
+        }
+    });
+</script>

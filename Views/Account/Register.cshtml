@@ -1,0 +1,124 @@
+@model MvcProject.ViewModels.ApplicationUserRegisterVM
+
+@{
+    ViewData["Title"] = "Register";
+    Layout = "_AuthLayout";
+}
+
+<main class="d-flex flex-column flex-md-row w-100 vh-100">
+    <!-- Left Panel -->
+    <partial name="_AuthCarousel" />
+
+    <!-- Right Panel -->
+    <section class="flex-grow-1 d-flex align-items-center justify-content-center p-4 p-sm-5 position-relative bg-light auth-right-panel">
+
+        <!-- Register Card -->
+        <div class="w-100 bg-white rounded-4 shadow-lg position-relative z-1 p-4 p-sm-5" style="max-width: 28rem;">
+            <div class="mb-4">
+                <h2 class="fs-2 fw-bold text-dark mb-2">Create account</h2>
+                <p class="text-muted small">Fill in your details to get started.</p>
+            </div>
+
+            <!-- Form -->
+            <form asp-action="Register" asp-controller="Account" method="post"
+                  enctype="multipart/form-data" class="d-flex flex-column gap-3">
+                @Html.AntiForgeryToken()
+
+                <!-- First Name & Last Name -->
+                <div class="d-flex gap-2">
+                    <div class="flex-fill">
+                        <div class="input-auth-field rounded-3 d-flex align-items-center px-3 py-2">
+                            <input asp-for="FirstName"
+                                   class="form-control bg-transparent border-0 shadow-none p-0 text-dark"
+                                   placeholder="First Name" />
+                        </div>
+                        <span asp-validation-for="FirstName" class="text-danger" style="font-size: 0.75rem;"></span>
+                    </div>
+                    <div class="flex-fill">
+                        <div class="input-auth-field rounded-3 d-flex align-items-center px-3 py-2">
+                            <input asp-for="LastName"
+                                   class="form-control bg-transparent border-0 shadow-none p-0 text-dark"
+                                   placeholder="Last Name" />
+                        </div>
+                        <span asp-validation-for="LastName" class="text-danger" style="font-size: 0.75rem;"></span>
+                    </div>
+                </div>
+
+                <!-- Email -->
+                <div>
+                    <div class="input-auth-field rounded-3 d-flex align-items-center px-3 py-2">
+                        <input asp-for="Email"
+                               class="form-control bg-transparent border-0 shadow-none p-0 text-dark"
+                               placeholder="Email Address" />
+                    </div>
+                    <span asp-validation-for="Email" class="text-danger" style="font-size: 0.75rem;"></span>
+                </div>
+
+                <!-- Password -->
+                <div>
+                    <div class="input-auth-field rounded-3 d-flex align-items-center px-3 py-2">
+                        <input asp-for="Password"
+                               class="form-control bg-transparent border-0 shadow-none p-0 text-dark"
+                               placeholder="Password" />
+                        <button type="button" onclick="togglePassword('Password')" class="btn btn-link text-muted p-0 ms-2 text-decoration-none shadow-none">
+                            <span class="material-symbols-outlined" id="Password-icon">visibility_off</span>
+                        </button>
+                    </div>
+                    <span asp-validation-for="Password" class="text-danger" style="font-size: 0.75rem;"></span>
+                </div>
+
+                <!-- Confirm Password -->
+                <div>
+                    <div class="input-auth-field rounded-3 d-flex align-items-center px-3 py-2">
+                        <input asp-for="ConfirmPassword"
+                               class="form-control bg-transparent border-0 shadow-none p-0 text-dark"
+                               placeholder="Confirm Password" />
+                        <button type="button" onclick="togglePassword('ConfirmPassword')" class="btn btn-link text-muted p-0 ms-2 text-decoration-none shadow-none">
+                            <span class="material-symbols-outlined" id="ConfirmPassword-icon">visibility_off</span>
+                        </button>
+                    </div>
+                    <span asp-validation-for="ConfirmPassword" class="text-danger" style="font-size: 0.75rem;"></span>
+                </div>
+
+                <!-- General Errors -->
+                <div asp-validation-summary="ModelOnly" class="text-danger small"></div>
+                <div>
+                    <label class="form-label small fw-medium text-muted">Profile Picture (optional)</label>
+                    <input asp-for="ProfilePicture" type="file" accept=".jpg,.jpeg,.png,.webp"
+                           class="form-control bg-transparent border-0 shadow-none p-0 text-dark input-auth-field rounded-3 px-3 py-2" />
+                    <span asp-validation-for="ProfilePicture" class="text-danger" style="font-size: 0.75rem;"></span>
+                </div>
+                <!-- Submit Button -->
+                <div class="mt-2">
+                    <button type="submit" class="btn btn-primary w-100 rounded-pill text-white fw-medium py-2 shadow-sm border-0">
+                        Create Account
+                    </button>
+                </div>
+            </form>
+
+            <!-- Login Link -->
+            <p class="text-center text-muted small mt-4 mb-0">
+                Already have an account?
+                <a asp-action="Login" asp-controller="Account" class="text-decoration-none fw-medium ms-1 text-primary">Sign In</a>
+            </p>
+        </div>
+    </section>
+</main>
+
+@section Scripts {
+    @await Html.PartialAsync("_ValidationScriptsPartial")
+
+    <script>
+        function togglePassword(fieldId) {
+            const input = document.getElementById(fieldId);
+            const icon  = document.getElementById(fieldId + '-icon');
+            if (input.type === 'password') {
+                input.type = 'text';
+                icon.textContent = 'visibility';
+            } else {
+                input.type = 'password';
+                icon.textContent = 'visibility_off';
+            }
+        }
+    </script>
+}

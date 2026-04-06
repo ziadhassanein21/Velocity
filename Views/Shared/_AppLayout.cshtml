@@ -1,0 +1,697 @@
+@using Microsoft.AspNetCore.Identity
+@using System.Text.Json
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - Velocity Dashboard</title>
+    <meta name="description" content="Velocity — A modern project management platform for teams. Track tasks, collaborate in real-time, and ship faster." />
+    <link rel="icon" href="~/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <script>
+        // Init theme immediately to prevent flash of wrong colors
+        const theme = localStorage.getItem('velocity_theme') || 'light';
+        if (theme === 'dark') {
+            document.documentElement.setAttribute('data-theme', 'dark');
+            document.documentElement.setAttribute('data-bs-theme', 'dark'); 
+        }
+    </script>
+</head>
+<body class="d-flex flex-row vh-100 overflow-hidden">
+
+    <!-- Skip-to-content (accessibility) -->
+    <a href="#main-content" class="visually-hidden-focusable position-absolute top-0 start-0 bg-primary text-white px-3 py-2 rounded-end z-3 fw-semibold" style="z-index: 99999;">Skip to content</a>
+
+    <!-- Mobile Backdrop -->
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+    <!-- Sidebar -->
+    <aside class="sidebar-width glass-panel border-end border-border-light d-flex flex-column" id="sidebar" style="z-index: 1050;" role="navigation" aria-label="Main navigation">
+        <div class="d-flex align-items-center justify-content-between px-4 border-bottom border-border-light flex-shrink-0" style="height: 72px;">
+            <a asp-controller="Home" asp-action="Index" class="d-flex align-items-center gap-3 text-decoration-none flex-grow-1 min-w-0">
+                <div class="rounded p-2 d-flex align-items-center justify-content-center flex-shrink-0 bg-primary">
+                    <span class="material-symbols-outlined text-white fs-5">view_kanban</span>
+                </div>
+                <div class="d-flex flex-column min-w-0">
+                    <h1 class="font-display fw-bold mb-0 text-dark text-truncate" style="font-size: 1rem; line-height: 1.2;">Velocity</h1>
+                    <span class="text-muted-light fw-semibold text-truncate" style="font-size: 0.7rem; letter-spacing: 0.3px;">Project Management</span>
+                </div>
+            </a>
+            <!-- Mobile close button -->
+            <button type="button" class="btn btn-link text-muted-light p-1 ms-2 d-md-none border-0 shadow-none text-decoration-none flex-shrink-0" id="sidebar-close">
+                <span class="material-symbols-outlined">close</span>
+            </button>
+        </div>
+
+        <nav class="d-flex flex-column flex-grow-1 py-4 px-3 gap-1 overflow-auto">
+            <a class="nav-link-custom d-flex align-items-center gap-3 px-3 py-2 rounded font-display fw-semibold text-decoration-none shadow-none @(ViewContext.RouteData.Values["Controller"]?.ToString() == "Home" ? "active" : "")" asp-controller="Home" asp-action="Dashboard">
+                <span class="material-symbols-outlined fs-5">dashboard</span>
+                <span class="fs-6">Dashboard</span>
+            </a>
+            <a class="nav-link-custom d-flex align-items-center gap-3 px-3 py-2 rounded font-display fw-semibold text-decoration-none shadow-none @(ViewContext.RouteData.Values["Controller"]?.ToString() == "Projects" ? "active" : "")" asp-controller="Projects" asp-action="Index">
+                <span class="material-symbols-outlined fs-5">folder_open</span>
+                <span class="fs-6">Projects</span>
+            </a>
+            <a class="nav-link-custom d-flex align-items-center gap-3 px-3 py-2 rounded font-display fw-semibold text-decoration-none shadow-none @(ViewContext.RouteData.Values["Action"]?.ToString() == "AllTasks" ? "active" : "")" asp-controller="ProjectTask" asp-action="AllTasks">
+                <span class="material-symbols-outlined fs-5">task_alt</span>
+                <span class="fs-6">Tasks</span>
+            </a>
+            <a class="nav-link-custom d-flex align-items-center gap-3 px-3 py-2 rounded font-display fw-semibold text-decoration-none shadow-none @(ViewContext.RouteData.Values["Action"]?.ToString() == "MyTasks" ? "active" : "")" asp-controller="ProjectTask" asp-action="MyTasks">
+                <span class="material-symbols-outlined fs-5">assignment_ind</span>
+                <span class="fs-6">My Tasks</span>
+            </a>
+            <a class="nav-link-custom d-flex align-items-center gap-3 px-3 py-2 rounded font-display fw-semibold text-decoration-none shadow-none @(ViewContext.RouteData.Values["Action"]?.ToString() == "KanbanBoard" ? "active" : "")" asp-controller="ProjectTask" asp-action="KanbanBoard">
+                <span class="material-symbols-outlined fs-5">view_kanban</span>
+                <span class="fs-6">Board</span>
+            </a>
+            <a class="nav-link-custom d-flex align-items-center gap-3 px-3 py-2 rounded font-display fw-semibold text-decoration-none shadow-none @(ViewContext.RouteData.Values["Action"]?.ToString() == "Calendar" ? "active" : "")" asp-controller="ProjectTask" asp-action="Calendar">
+                <span class="material-symbols-outlined fs-5">calendar_month</span>
+                <span class="fs-6">Calendar</span>
+            </a>
+            <a class="nav-link-custom d-flex align-items-center gap-3 px-3 py-2 rounded font-display fw-semibold text-decoration-none shadow-none @(ViewContext.RouteData.Values["Controller"]?.ToString() == "Team" ? "active" : "")" asp-controller="Team" asp-action="Index">
+                <span class="material-symbols-outlined fs-5">group</span>
+                <span class="fs-6">Team</span>
+            </a>
+        </nav>
+
+        <div class="p-3 border-top border-border-light">
+            <a class="nav-link-custom d-flex align-items-center gap-3 px-3 py-2 rounded font-display fw-semibold text-decoration-none shadow-none @(ViewContext.RouteData.Values["Action"]?.ToString() == "Settings" ? "active" : "")" asp-controller="Account" asp-action="Settings">
+                <span class="material-symbols-outlined fs-5">settings</span>
+                <span class="fs-6">Settings</span>
+            </a>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <div class="d-flex flex-column flex-grow-1 w-100 h-100 overflow-hidden">
+
+        <!-- Top Navbar -->
+        <header class="d-flex align-items-center justify-content-between px-3 px-sm-4 glass-panel border-bottom border-border-light sticky-top flex-shrink-0" style="height: 72px; z-index: 1030;">
+            <div class="d-flex align-items-center gap-3">
+                <!-- Mobile hamburger -->
+                <button class="btn btn-link text-muted-light d-md-none p-1 text-decoration-none border-0 shadow-none" id="sidebar-toggle" aria-label="Open menu">
+                    <span class="material-symbols-outlined">menu</span>
+                </button>
+                <!-- Cmd+K trigger -->
+                <button class="d-none d-sm-flex align-items-center justify-content-between gap-2 bg-light border border-border-light rounded-3 px-3 py-2 text-muted-light shadow-soft cursor-pointer" id="cmd-k-trigger" style="font-size: 0.85rem; outline: none; min-width: 260px;">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="material-symbols-outlined" style="font-size: 18px;">search</span>
+                        <span>Search...</span>
+                    </div>
+                    <kbd id="cmd-k-shortcut" style="background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 4px; padding: 2px 6px; font-size: 0.7rem; color: #475569;">Ctrl+K</kbd>
+                </button>
+            </div>
+
+            @if (User.Identity != null && User.Identity.IsAuthenticated)
+            {
+                <div class="d-flex align-items-center gap-2 gap-sm-3">
+                    <!-- Theme Toggle -->
+                    <button class="btn btn-link p-2 text-muted-light rounded-circle d-flex align-items-center justify-content-center text-decoration-none border-0 shadow-none theme-toggle-btn"
+                            id="theme-toggle" aria-label="Toggle dark mode">
+                        <span class="material-symbols-outlined" id="theme-icon">dark_mode</span>
+                    </button>
+
+                    <!-- Notification Bell Dropdown -->
+                    <div class="dropdown" id="notification-dropdown">
+                        <button class="btn btn-link p-2 text-muted-light position-relative rounded-circle d-flex align-items-center justify-content-center text-decoration-none border-0 shadow-none"
+                                data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" id="notification-bell">
+                            <span class="material-symbols-outlined">notifications</span>
+                            <span class="position-absolute rounded-pill bg-danger text-white d-flex align-items-center justify-content-center"
+                                  style="min-width: 18px; height: 18px; font-size: 0.65rem; top: 2px; right: 2px; padding: 0 4px; display: none !important;"
+                                  id="notification-badge">0</span>
+                            <span id="notification-announcer" class="visually-hidden" aria-live="polite"></span>
+                        </button>
+                        <div class="dropdown-menu dropdown-menu-end shadow-soft border-0 mt-2 p-0" style="width: 360px; max-height: 420px; overflow: hidden; border-radius: 12px;">
+                            <div class="d-flex align-items-center justify-content-between px-3 py-2 border-bottom velocity-gradient-header">
+                                <span class="fw-bold text-white small">Notifications</span>
+                                <button class="btn btn-link btn-sm text-white text-decoration-none p-0" style="font-size: 0.75rem;" id="mark-all-read-btn">
+                                    Mark all as read
+                                </button>
+                            </div>
+                            <div id="notification-list" style="max-height: 340px; overflow-y: auto;">
+                                <div class="text-center text-muted py-4" id="notification-empty">
+                                    <span class="material-symbols-outlined d-block mb-1" style="font-size: 32px; opacity: 0.4;">notifications_off</span>
+                                    <span class="small">No new notifications</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    @inject UserManager<MvcProject.Models.Domain.ApplicationUser> UserManager
+                    @{
+                        var currentUser = await UserManager.GetUserAsync(User);
+                    }
+
+                    <div class="dropdown">
+                        <button type="button" class="ms-1 border border-2 border-white shadow-soft overflow-hidden p-0 bg-transparent d-flex align-items-center justify-content-center"
+                                style="width: 32px; height: 32px; border-radius: 50%; cursor: pointer;"
+                                data-bs-toggle="dropdown"
+                                aria-expanded="false"
+                                aria-haspopup="true"
+                                aria-label="Account menu"
+                                id="user-menu-toggle">
+                            @if (!string.IsNullOrEmpty(currentUser?.ProfilePictureUrl))
+                            {
+                                <img src="@currentUser.ProfilePictureUrl" alt="User Profile Picture"
+                                     style="width: 100%; height: 100%; object-fit: cover;" />
+                            }
+                            else
+                            {
+                                <span class="w-100 h-100 d-flex align-items-center justify-content-center text-white fw-bold bg-primary"
+                                     style="font-size: 0.8rem;">
+                                    @currentUser?.FirstName?.Substring(0, 1).ToUpper()
+                                </span>
+                            }
+                        </button>
+
+                        <ul class="dropdown-menu dropdown-menu-end shadow-soft border-0 mt-2">
+                            <li class="px-3 py-2">
+                                <p class="mb-0 fw-semibold text-dark small">
+                                    @currentUser?.FirstName @currentUser?.LastName
+                                </p>
+                                <p class="mb-0 text-muted" style="font-size: 11px;">
+                                    @currentUser?.Email
+                                </p>
+                            </li>
+                            <li><hr class="dropdown-divider my-1"></li>
+                            <li>
+                                <form asp-action="Logout" asp-controller="Account" method="POST">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="dropdown-item small text-danger d-flex align-items-center gap-2">
+                                        <span class="material-symbols-outlined" style="font-size: 18px;">logout</span>Logout
+                                    </button>
+                                </form>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="d-flex align-items-center gap-2">
+                    <a asp-controller="Account" asp-action="Login"
+                       class="btn btn-outline-secondary rounded-pill px-3 py-1"
+                       style="font-size: 0.875rem;">
+                        Login
+                    </a>
+                    <a asp-controller="Account" asp-action="Register"
+                       class="btn btn-primary rounded-pill px-3 py-1 text-white border-0"
+                       style="font-size: 0.875rem;">
+                        Register
+                    </a>
+                </div>
+            }
+        </header>
+
+        <!-- Page Content -->
+        <main class="flex-grow-1 overflow-auto p-3 p-sm-4 bg-background-light" id="main-content">
+            @RenderBody()
+        </main>
+    </div>
+
+    <!-- Command Palette -->
+    <div class="cmd-palette-backdrop" id="cmd-palette-backdrop"></div>
+    <div class="cmd-palette" id="cmd-palette" role="dialog" aria-modal="true" aria-label="Command Palette">
+        <input type="text" class="cmd-palette-input" id="cmd-palette-input" placeholder="Type a command or search..." autocomplete="off" />
+        <div class="cmd-palette-results" id="cmd-palette-results"></div>
+        <div class="cmd-palette-footer">
+            <kbd>↑↓</kbd> <span>Navigate</span>
+            <kbd>↵</kbd> <span>Select</span>
+            <kbd>Esc</kbd> <span>Close</span>
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div class="velocity-toast-container" id="velocity-toast-container"></div>
+
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/lib/microsoft-signalr/dist/browser/signalr.min.js"></script>
+
+    <!-- Global Toast Utility -->
+    <script>
+        window.VelocityToast = {
+            _icons: { success: 'check', error: 'close', warning: 'warning', info: 'info' },
+            show: function(message, type) {
+                type = type || 'info';
+                var container = document.getElementById('velocity-toast-container');
+                if (!container) return;
+                var icon = this._icons[type] || 'info';
+                var toast = document.createElement('div');
+                toast.className = 'velocity-toast toast-' + type;
+                toast.innerHTML = '<div class="toast-icon"><span class="material-symbols-outlined">' + icon + '</span></div>' +
+                    '<span class="toast-message"></span>' +
+                    '<button type="button" class="toast-close" aria-label="Dismiss">&times;</button>';
+                toast.querySelector('.toast-message').textContent = message;
+                toast.querySelector('.toast-close').addEventListener('click', function () {
+                    toast.classList.add('toast-exit');
+                    setTimeout(function () { toast.remove(); }, 250);
+                });
+                container.appendChild(toast);
+                setTimeout(function() {
+                    if (toast.parentNode) {
+                        toast.classList.add('toast-exit');
+                        setTimeout(function() { toast.remove(); }, 250);
+                    }
+                }, 4000);
+            },
+            success: function(msg) { this.show(msg, 'success'); },
+            error: function(msg) { this.show(msg, 'error'); },
+            warning: function(msg) { this.show(msg, 'warning'); },
+            info: function(msg) { this.show(msg, 'info'); }
+        };
+
+        // E9: Detect Mac vs Windows for shortcut display
+        (function() {
+            var isMac = /Mac|iPod|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+            var kbdEl = document.getElementById('cmd-k-shortcut');
+            if (kbdEl) kbdEl.textContent = isMac ? '⌘K' : 'Ctrl+K';
+        })();
+    </script>
+
+    <!-- Mobile Sidebar Toggle -->
+    <script>
+        (function () {
+            const sidebar = document.getElementById('sidebar');
+            const backdrop = document.getElementById('sidebar-backdrop');
+            const toggleBtn = document.getElementById('sidebar-toggle');
+            const closeBtn = document.getElementById('sidebar-close');
+            let previouslyFocusedElement = null;
+
+            function openSidebar() {
+                previouslyFocusedElement = document.activeElement;
+                sidebar.classList.add('sidebar-open');
+                backdrop.classList.add('active');
+                
+                // Focus the first focusable element
+                const focusable = sidebar.querySelectorAll('a[href], button, input, textarea, select, [tabindex]:not([tabindex="-1"])');
+                if (focusable.length) {
+                    focusable[0].focus();
+                }
+            }
+            function closeSidebar() {
+                sidebar.classList.remove('sidebar-open');
+                backdrop.classList.remove('active');
+                if (previouslyFocusedElement) {
+                    previouslyFocusedElement.focus();
+                }
+            }
+
+            // Trap focus within sidebar when open
+            sidebar.addEventListener('keydown', function(e) {
+                if (e.key === 'Tab') {
+                    const focusable = sidebar.querySelectorAll('a[href], button, input, textarea, select, [tabindex]:not([tabindex="-1"])');
+                    if (focusable.length === 0) return;
+                    
+                    const firstElement = focusable[0];
+                    const lastElement = focusable[focusable.length - 1];
+
+                    if (e.shiftKey) {
+                        if (document.activeElement === firstElement) {
+                            lastElement.focus();
+                            e.preventDefault();
+                        }
+                    } else {
+                        if (document.activeElement === lastElement) {
+                            firstElement.focus();
+                            e.preventDefault();
+                        }
+                    }
+                }
+            });
+
+            if (toggleBtn) toggleBtn.addEventListener('click', openSidebar);
+            if (closeBtn) closeBtn.addEventListener('click', closeSidebar);
+            if (backdrop) backdrop.addEventListener('click', closeSidebar);
+        })();
+    </script>
+
+    <!-- Command Palette -->
+    <script>
+        (function () {
+            const palette = document.getElementById('cmd-palette');
+            const paletteBackdrop = document.getElementById('cmd-palette-backdrop');
+            const paletteInput = document.getElementById('cmd-palette-input');
+            const paletteResults = document.getElementById('cmd-palette-results');
+            const trigger = document.getElementById('cmd-k-trigger');
+
+            const commands = [
+                { label: 'Go to Dashboard', icon: 'dashboard', url: '@Url.Action("Dashboard", "Home")' },
+                { label: 'Go to Projects', icon: 'folder_open', url: '@Url.Action("Index", "Projects")' },
+                { label: 'Go to Tasks', icon: 'task_alt', url: '@Url.Action("AllTasks", "ProjectTask")' },
+                { label: 'Go to My Tasks', icon: 'assignment_ind', url: '@Url.Action("MyTasks", "ProjectTask")' },
+                { label: 'Go to Team', icon: 'group', url: '@Url.Action("Index", "Team")' },
+                { label: 'Account Settings', icon: 'settings', url: '@Url.Action("Settings", "Account")' },
+                { label: 'Create New Project', icon: 'add_circle', url: '@Url.Action("Index", "Projects")' },
+            ];
+
+            let selectedIndex = 0;
+            let filteredCommands = [...commands];
+            let previouslyFocusedCmdElement = null;
+
+            function open() {
+                previouslyFocusedCmdElement = document.activeElement;
+                palette.classList.add('active');
+                paletteBackdrop.classList.add('active');
+                paletteInput.value = '';
+                filter('');
+                paletteInput.focus();
+            }
+            function close() {
+                palette.classList.remove('active');
+                paletteBackdrop.classList.remove('active');
+                if (previouslyFocusedCmdElement) {
+                    previouslyFocusedCmdElement.focus();
+                }
+            }
+
+            // Trap tab focus inside palette
+            palette.addEventListener('keydown', function(e) {
+                if (e.key === 'Tab') {
+                    e.preventDefault(); // Just keep focus on the input since up/down handles navigation
+                    paletteInput.focus();
+                }
+            });
+
+            let typingTimer;
+
+            async function filter(query) {
+                const q = query.trim();
+                if (!q) {
+                    filteredCommands = [...commands];
+                    selectedIndex = 0;
+                    render();
+                    return;
+                }
+                
+                // Fallback local match until API returns
+                filteredCommands = commands.filter(c => c.label.toLowerCase().includes(q.toLowerCase()));
+                selectedIndex = 0;
+                render();
+
+                clearTimeout(typingTimer);
+                typingTimer = setTimeout(async () => {
+                    try {
+                        const res = await fetch('/api/search?q=' + encodeURIComponent(q));
+                        if (!res.ok) return;
+                        const data = await res.json();
+                        
+                        const localMatches = commands.filter(c => c.label.toLowerCase().includes(q.toLowerCase()));
+                        filteredCommands = [...localMatches, ...data];
+                        selectedIndex = 0;
+                        render();
+                    } catch (e) {
+                        console.error('Search error:', e);
+                    }
+                }, 250);
+            }
+
+            function render() {
+                if (filteredCommands.length === 0) {
+                    paletteResults.innerHTML = '<div class="p-4 text-center text-muted-light small">No results found.</div>';
+                    return;
+                }
+                paletteResults.innerHTML = filteredCommands.map((cmd, i) =>
+                    `<a href="${cmd.url}" class="cmd-palette-item${i === selectedIndex ? ' selected' : ''}">
+                        <span class="material-symbols-outlined">${cmd.icon}</span>
+                        <span class="fw-medium small">${cmd.label}</span>
+                    </a>`
+                ).join('');
+            }
+
+            function navigate(dir) {
+                selectedIndex = (selectedIndex + dir + filteredCommands.length) % filteredCommands.length;
+                render();
+            }
+
+            function selectCurrent() {
+                if (filteredCommands[selectedIndex]) {
+                    window.location.href = filteredCommands[selectedIndex].url;
+                }
+            }
+
+            // Events
+            if (trigger) trigger.addEventListener('click', open);
+            paletteBackdrop.addEventListener('click', close);
+
+            paletteInput.addEventListener('input', (e) => filter(e.target.value));
+            paletteInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') { close(); e.preventDefault(); }
+                if (e.key === 'ArrowDown') { navigate(1); e.preventDefault(); }
+                if (e.key === 'ArrowUp') { navigate(-1); e.preventDefault(); }
+                if (e.key === 'Enter') { selectCurrent(); e.preventDefault(); }
+            });
+
+            // Global Cmd+K / Ctrl+K
+            document.addEventListener('keydown', (e) => {
+                if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+                    e.preventDefault();
+                    palette.classList.contains('active') ? close() : open();
+                }
+            });
+        })();
+    </script>
+
+    @if (User.Identity != null && User.Identity.IsAuthenticated)
+    {
+        <script>
+            (function () {
+                const badge = document.getElementById('notification-badge');
+                const list = document.getElementById('notification-list');
+                const emptyMsg = document.getElementById('notification-empty');
+                const markAllBtn = document.getElementById('mark-all-read-btn');
+                const bell = document.getElementById('notification-bell');
+
+                let notificationsLoaded = false;
+
+                function updateBadge(count) {
+                    const announcer = document.getElementById('notification-announcer');
+                    if (count > 0) {
+                        badge.textContent = count > 99 ? '99+' : count;
+                        badge.style.cssText = 'min-width: 18px; height: 18px; font-size: 0.65rem; top: 2px; right: 2px; padding: 0 4px;';
+                        if (announcer) announcer.textContent = `You have ${count} new notifications`;
+                    } else {
+                        badge.style.cssText = 'display: none !important;';
+                        if (announcer) announcer.textContent = 'You have no new notifications';
+                    }
+                }
+
+                function getNotifUrl(notif) {
+                    if (notif.relatedEntityType === 'ProjectTask') {
+                        const pid = notif.projectId || 0;
+                        return '/ProjectTask/Detail/' + notif.relatedEntityId + '?projectId=' + pid;
+                    }
+                    if (notif.relatedEntityType === 'Project') {
+                        return '/Projects/Details?projectId=' + notif.relatedEntityId;
+                    }
+                    return '#';
+                }
+
+                function getNotifIcon(type) {
+                    if (type === 'CommentAdded') return 'chat_bubble';
+                    if (type === 'ProjectMemberAdded') return 'group_add';
+                    if (type === 'TaskAssigned') return 'task_alt';
+                    return 'notifications';
+                }
+
+                function getNotifColor(type) {
+                    if (type === 'CommentAdded') return '#3b82f6';
+                    if (type === 'ProjectMemberAdded') return '#8b5cf6';
+                    if (type === 'TaskAssigned') return '#10b981';
+                    return '#6b7280';
+                }
+
+                function formatTimeAgo(dateStr) {
+                    const d = new Date(dateStr);
+                    const now = new Date();
+                    const s = Math.floor((now - d) / 1000);
+                    if (s < 60) return 'just now';
+                    const m = Math.floor(s / 60);
+                    if (m < 60) return m + 'm ago';
+                    const h = Math.floor(m / 60);
+                    if (h < 24) return h + 'h ago';
+                    const days = Math.floor(h / 24);
+                    return days + 'd ago';
+                }
+
+                function createNotifHtml(n, isNew) {
+                    const icon = getNotifIcon(n.type);
+                    const color = getNotifColor(n.type);
+                    const url = getNotifUrl(n);
+                    const cls = isNew ? ' notif-new' : '';
+                    return `<a href="${url}" class="notif-item d-flex gap-3 px-3 py-3 text-decoration-none${cls}" data-notif-id="${n.id}">
+                        <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0" style="width: 36px; height: 36px; background-color: ${color}20;">
+                            <span class="material-symbols-outlined" style="font-size: 18px; color: ${color};">${icon}</span>
+                        </div>
+                        <div class="flex-grow-1 min-w-0">
+                            <p class="mb-0 text-dark small" style="line-height: 1.4;">${n.content}</p>
+                            <span class="text-muted" style="font-size: 0.7rem;">${formatTimeAgo(n.createdAt)}</span>
+                        </div>
+                    </a>`;
+                }
+
+                async function loadCount() {
+                    try {
+                        const res = await fetch('/api/Notification/count');
+                        if (!res.ok) return;
+                        const data = await res.json();
+                        updateBadge(data.count);
+                    } catch (e) { console.warn('Notification count error:', e); }
+                }
+
+                async function loadNotifications() {
+                    try {
+                        const res = await fetch('/api/Notification');
+                        if (!res.ok) return;
+                        const notifs = await res.json();
+                        if (notifs.length === 0) {
+                            emptyMsg.style.display = '';
+                            return;
+                        }
+                        emptyMsg.style.display = 'none';
+                        list.innerHTML = '';
+                        notifs.forEach(n => {
+                            list.insertAdjacentHTML('beforeend', createNotifHtml(n, false));
+                        });
+                        notificationsLoaded = true;
+                    } catch (e) { console.warn('Notification load error:', e); }
+                }
+
+                bell.addEventListener('click', () => { loadNotifications(); });
+
+                markAllBtn.addEventListener('click', async (e) => {
+                    e.stopPropagation();
+                    try {
+                        await fetch('/api/Notification/read-all', { method: 'POST' });
+                        updateBadge(0);
+                        list.innerHTML = '';
+                        emptyMsg.style.display = '';
+                        list.appendChild(emptyMsg);
+                    } catch (e) { console.warn('Mark all read error:', e); }
+                });
+
+                list.addEventListener('click', async (e) => {
+                    const item = e.target.closest('.notif-item');
+                    if (!item) return;
+                    const id = item.dataset.notifId;
+                    if (id) {
+                        fetch('/api/Notification/' + id + '/read', { method: 'POST' }).catch(() => {});
+                    }
+                });
+
+                async function initNotificationHub() {
+                    if (typeof signalR === 'undefined') return;
+
+                    const conn = new signalR.HubConnectionBuilder()
+                        .withUrl('/hubs/notification')
+                        .withAutomaticReconnect()
+                        .build();
+
+                    conn.on('ReceiveNotification', (notif) => {
+                        if (notif.unreadCount !== undefined) {
+                            updateBadge(notif.unreadCount);
+                        } else {
+                            const current = parseInt(badge.textContent) || 0;
+                            updateBadge(current + 1);
+                        }
+                        emptyMsg.style.display = 'none';
+                        list.insertAdjacentHTML('afterbegin', createNotifHtml(notif, true));
+                    });
+
+                    try {
+                        await conn.start();
+                    } catch (err) {
+                        console.warn('Notification hub error:', err);
+                        setTimeout(initNotificationHub, 5000);
+                    }
+                }
+
+                loadCount();
+                initNotificationHub();
+            })();
+        </script>
+        
+        <!-- Global Utilities (Theme & Shortcuts) -->
+        <script>
+            document.addEventListener('DOMContentLoaded', () => {
+                // Theme Toggle
+                const themeToggle = document.getElementById('theme-toggle');
+                const themeIcon = document.getElementById('theme-icon');
+                
+                function applyTheme(isDark) {
+                    if (isDark) {
+                        document.documentElement.setAttribute('data-theme', 'dark');
+                        document.documentElement.setAttribute('data-bs-theme', 'dark'); // Bootstrap 5.3 support
+                        if (themeIcon) themeIcon.textContent = 'light_mode';
+                    } else {
+                        document.documentElement.removeAttribute('data-theme');
+                        document.documentElement.removeAttribute('data-bs-theme');
+                        if (themeIcon) themeIcon.textContent = 'dark_mode';
+                    }
+                }
+                
+                // Initialize icon state
+                if (themeIcon) {
+                    themeIcon.textContent = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light_mode' : 'dark_mode';
+                }
+
+                if (themeToggle) {
+                    themeToggle.addEventListener('click', () => {
+                        const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+                        localStorage.setItem('velocity_theme', isDark ? 'light' : 'dark');
+                        applyTheme(!isDark);
+                    });
+                }
+
+                // Global Keyboard Shortcuts
+                document.addEventListener('keydown', (e) => {
+                    // Ignore shortcuts if typing in an input or textarea
+                    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable) return;
+
+                    // Shortcut: N -> Open inline creator (if present)
+                    if (e.key === 'n' || e.key === 'N') {
+                        const showInlineBtn = document.getElementById('show-inline-btn');
+                        if (showInlineBtn && !showInlineBtn.classList.contains('d-none')) {
+                            e.preventDefault();
+                            showInlineBtn.click();
+                        }
+                    }
+
+                    // Shortcut: Esc -> Close any open offcanvas
+                    if (e.key === 'Escape') {
+                        const openCanvas = document.querySelector('.offcanvas.show');
+                        if (openCanvas) {
+                            const bsCanvas = bootstrap.Offcanvas.getInstance(openCanvas);
+                            if (bsCanvas) bsCanvas.hide();
+                        }
+                    }
+                });
+            });
+        </script>
+    }
+
+    @{
+        var toastSuccess = TempData["SuccessMessage"] as string;
+        var toastError = TempData["ErrorMessage"] as string;
+    }
+    @if (!string.IsNullOrEmpty(toastSuccess))
+    {
+        <script>
+            document.addEventListener('DOMContentLoaded', function () {
+                if (window.VelocityToast) VelocityToast.success(@Html.Raw(JsonSerializer.Serialize(toastSuccess)));
+            });
+        </script>
+    }
+    @if (!string.IsNullOrEmpty(toastError))
+    {
+        <script>
+            document.addEventListener('DOMContentLoaded', function () {
+                if (window.VelocityToast) VelocityToast.error(@Html.Raw(JsonSerializer.Serialize(toastError)));
+            });
+        </script>
+    }
+
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

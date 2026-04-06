@@ -1,0 +1,63 @@
+@using System.Text.Json
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - Velocity Authentication</title>
+    <meta name="description" content="Sign in or create an account on Velocity — the modern project management platform for teams." />
+    <link rel="icon" href="~/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    <script>
+        // Init theme immediately to prevent flash of wrong colors
+        const theme = localStorage.getItem('velocity_theme') || 'light';
+        if (theme === 'dark') {
+            document.documentElement.setAttribute('data-theme', 'dark');
+            document.documentElement.setAttribute('data-bs-theme', 'dark'); 
+        }
+    </script>
+</head>
+<body class="auth-body vw-100 vh-100 m-0 p-0 overflow-hidden d-flex">
+    @RenderBody()
+
+    <div class="velocity-toast-container" id="velocity-toast-container"></div>
+
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+
+    </script>
+
+    @{
+        var authToastSuccess = TempData["SuccessMessage"] as string;
+        var authToastError = TempData["ErrorMessage"] as string;
+        var authToastInfo = TempData["InfoMessage"] as string;
+    }
+    @if (!string.IsNullOrEmpty(authToastSuccess))
+    {
+        <script>
+            document.addEventListener('DOMContentLoaded', function () {
+                if (window.VelocityToast) VelocityToast.success(@Html.Raw(JsonSerializer.Serialize(authToastSuccess)));
+            });
+        </script>
+    }
+    @if (!string.IsNullOrEmpty(authToastError))
+    {
+        <script>
+            document.addEventListener('DOMContentLoaded', function () {
+                if (window.VelocityToast) VelocityToast.error(@Html.Raw(JsonSerializer.Serialize(authToastError)));
+            });
+        </script>
+    }
+    @if (!string.IsNullOrEmpty(authToastInfo))
+    {
+        <script>
+            document.addEventListener('DOMContentLoaded', function () {
+                if (window.VelocityToast) VelocityToast.info(@Html.Raw(JsonSerializer.Serialize(authToastInfo)));
+            });
+        </script>
+    }
+
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

@@ -1,0 +1,518 @@
+@using Microsoft.AspNetCore.Identity
+@using MvcProject.ViewModels.Home
+@using MvcProject.Extensions
+@model DashboardViewModel
+@{
+    ViewData["Title"] = "Dashboard";
+    var dashboard = Model ?? new DashboardViewModel();
+    var today = DateOnly.FromDateTime(DateTime.UtcNow);
+}
+
+<div class="mx-auto d-flex flex-column gap-4 pb-5" style="max-width: 1280px;">
+    <!-- Header -->
+    <div>
+        @inject UserManager<MvcProject.Models.Domain.ApplicationUser> UserManager
+        @{
+            var currentUser = await UserManager.GetUserAsync(User);
+        }
+        @{
+            var hour = DateTime.Now.Hour;
+            var greeting = hour switch
+            {
+                >= 5 and < 12 => "Good morning",
+                >= 12 and < 17 => "Good afternoon",
+                _ => "Good evening"
+            };
+        }
+        <h2 class="font-display fw-bold text-dark tracking-tight mb-2" style="font-size: 2rem;">@greeting, @currentUser?.FirstName @currentUser?.LastName</h2>
+        <p class="text-muted-light fw-medium mb-0">Here's what's happening with your projects today.</p>
+    </div>
+
+    <!-- Stats Row -->
+    <div class="row g-4 mb-4">
+        <!-- Stat Card 1 -->
+        <div class="col-12 col-sm-6 col-lg-3 animate-fade-up delay-100">
+            <div class="bg-surface-light rounded-4 p-4 shadow-soft border border-border-light d-flex flex-column justify-content-between h-100 transition-all shadow-hover" style="min-height: 150px;">
+                <div class="d-flex align-items-center justify-content-between mb-3">
+                    <span class="small fw-bold text-muted-light text-uppercase tracking-wider">Active Projects</span>
+                    <span class="material-symbols-outlined text-primary opacity-75 fs-4">folder</span>
+                </div>
+                <div class="d-flex align-items-baseline gap-2">
+                    <span class="font-display fw-bold text-dark mb-0" style="font-size: 2.75rem; line-height: 1;">@dashboard.TotalProjects</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Stat Card 2 -->
+        <div class="col-12 col-sm-6 col-lg-3 animate-fade-up delay-200">
+            <div class="bg-surface-light rounded-4 p-4 shadow-soft border border-border-light d-flex flex-column justify-content-between h-100 transition-all shadow-hover" style="min-height: 150px;">
+                <div class="d-flex align-items-center justify-content-between mb-3">
+                    <span class="small fw-bold text-muted-light text-uppercase tracking-wider">Pending Tasks</span>
+                    <span class="material-symbols-outlined text-primary opacity-75 fs-4">assignment</span>
+                </div>
+                <div class="d-flex align-items-baseline gap-2">
+                    <span class="font-display fw-bold text-dark mb-0" style="font-size: 2.75rem; line-height: 1;">@dashboard.TotalPendingTasks</span>
+                    <span class="small fw-bold text-muted-light">Open items</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Stat Card 3 -->
+        <div class="col-12 col-sm-6 col-lg-3 animate-fade-up delay-300">
+            <div class="bg-surface-light rounded-4 p-4 shadow-soft border border-border-light d-flex flex-column justify-content-between h-100 transition-all shadow-hover" style="min-height: 150px;">
+                <div class="d-flex align-items-center justify-content-between mb-3">
+                    <span class="small fw-bold text-muted-light text-uppercase tracking-wider">Completion Rate</span>
+                    <span class="material-symbols-outlined text-primary opacity-75 fs-4">trending_up</span>
+                </div>
+                <div class="d-flex align-items-baseline gap-2">
+                    <span class="font-display fw-bold text-dark mb-0" style="font-size: 2.75rem; line-height: 1;">@dashboard.CompletionRate.ToString("0.#")%</span>
+                    <span class="small fw-bold text-muted-light">This week</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Stat Card 4 - Overdue Tasks -->
+        <div class="col-12 col-sm-6 col-lg-3 animate-fade-up delay-400">
+            <div class="bg-surface-light rounded-4 p-4 shadow-soft border border-border-light d-flex flex-column justify-content-between h-100 transition-all shadow-hover" style="min-height: 150px;">
+                <div class="d-flex align-items-center justify-content-between mb-3">
+                    <span class="small fw-bold text-muted-light text-uppercase tracking-wider">Overdue Tasks</span>
+                    <span class="material-symbols-outlined text-danger opacity-75 fs-4">warning</span>
+                </div>
+                <div class="d-flex align-items-baseline gap-2">
+                    <span class="font-display fw-bold text-danger mb-0" style="font-size: 2.75rem; line-height: 1;">@dashboard.OverdueTasks</span>
+                    <span class="small fw-bold text-muted-light">Need attention</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Analytics Charts Row -->
+    <div class="row g-4 mb-4">
+        <!-- Task Status Distribution Chart -->
+        <div class="col-12 col-lg-6 animate-fade-up delay-200">
+            <div class="bg-surface-light rounded-4 shadow-soft border border-border-light p-4 h-100">
+                <div class="d-flex align-items-center justify-content-between mb-3">
+                    <h3 class="font-display fw-semibold fs-5 text-dark mb-0">Task Status Distribution</h3>
+                    <button class="btn btn-sm btn-link text-muted-light p-0" onclick="refreshChart('statusChart')">
+                        <span class="material-symbols-outlined fs-5">refresh</span>
+                    </button>
+                </div>
+                <div class="position-relative" style="height: 250px;">
+                    <canvas id="statusChart"></canvas>
+                </div>
+                <div class="mt-3 d-flex justify-content-center gap-4">
+                    <div class="d-flex align-items-center gap-2">
+                        <div class="rounded-circle bg-primary" style="width: 12px; height: 12px;"></div>
+                        <span class="small text-muted-light">To Do</span>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <div class="rounded-circle" style="width: 12px; height: 12px; background-color: #10b981;"></div>
+                        <span class="small text-muted-light">In Progress</span>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <div class="rounded-circle" style="width: 12px; height: 12px; background-color: #f59e0b;"></div>
+                        <span class="small text-muted-light">Review</span>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <div class="rounded-circle" style="width: 12px; height: 12px; background-color: #ef4444;"></div>
+                        <span class="small text-muted-light">Done</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Project Progress Chart -->
+        <div class="col-12 col-lg-6 animate-fade-up delay-300">
+            <div class="bg-surface-light rounded-4 shadow-soft border border-border-light p-4 h-100">
+                <div class="d-flex align-items-center justify-content-between mb-3">
+                    <h3 class="font-display fw-semibold fs-5 text-dark mb-0">Project Progress</h3>
+                    <button class="btn btn-sm btn-link text-muted-light p-0" onclick="refreshChart('progressChart')">
+                        <span class="material-symbols-outlined fs-5">refresh</span>
+                    </button>
+                </div>
+                <div class="position-relative" style="height: 250px;">
+                    <canvas id="progressChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Weekly Activity Trend -->
+    <div class="row g-4 mb-4">
+        <div class="col-12 animate-fade-up delay-400">
+            <div class="bg-surface-light rounded-4 shadow-soft border border-border-light p-4">
+                <div class="d-flex align-items-center justify-content-between mb-3">
+                    <h3 class="font-display fw-semibold fs-5 text-dark mb-0">Weekly Activity Trend</h3>
+                    <div class="d-flex gap-2">
+                        <button class="btn btn-sm btn-outline-secondary active" data-period="week" onclick="changePeriod('week', this)">Week</button>
+                        <button class="btn btn-sm btn-outline-secondary" data-period="month" onclick="changePeriod('month', this)">Month</button>
+                    </div>
+                </div>
+                <div class="position-relative" style="height: 200px;">
+                    <canvas id="activityChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tasks and Activity Row -->
+    <div class="row g-4">
+        <!-- My Tasks (Left Column) -->
+        <div class="col-12 col-xl-7 col-xxl-8 animate-fade-up delay-200">
+            <div class="bg-surface-light rounded-4 shadow-soft border border-border-light d-flex flex-column h-100">
+                <div class="px-4 py-3 border-bottom border-border-light d-flex align-items-center justify-content-between">
+                    <h3 class="font-display fw-bold fs-5 text-dark mb-0">My Tasks</h3>
+                    <a asp-controller="ProjectTask" asp-action="MyTasks" class="btn btn-link text-primary fw-bold text-decoration-none shadow-none small">View All</a>
+                </div>
+                <div class="p-3 d-flex flex-column gap-2 overflow-auto" style="min-height: 200px; max-height: 500px;">
+                    @if (dashboard.RecentTasks.Any())
+                    {
+                        @foreach (var task in dashboard.RecentTasks)
+                        {
+                            var daysUntilDue = task.DueDate.DayNumber - today.DayNumber;
+                            var dueText = task.DueDate == today
+                                ? "Today"
+                                : task.DueDate == today.AddDays(1)
+                                    ? "Tomorrow"
+                                    : task.DueDate.ToString("MMM dd");
+
+                            var borderClass = daysUntilDue switch
+                            {
+                                >= 10 => "border-primary",
+                                >= 4 and <= 9 => "border-warning",
+                                >= 0 and <= 3 => "border-danger",
+                                _ => "border-secondary"
+                            };
+
+                            <div class="position-relative d-flex align-items-stretch p-3 rounded-3 border-start border-4 @borderClass shadow-sm bg-surface-light task-row gap-2">
+                                <button type="button"
+                                        class="btn btn-link rounded-circle border d-flex align-items-center justify-content-center flex-shrink-0 quick-done-btn p-0 align-self-center position-relative z-2"
+                                        data-task-id="@task.Id"
+                                        data-project-id="@task.ProjectId"
+                                        aria-label="Mark task as done"
+                                        style="width: 28px; height: 28px; text-decoration: none;">
+                                    <span class="material-symbols-outlined text-primary" style="font-size: 16px;">check</span>
+                                </button>
+                                <a asp-controller="ProjectTask" asp-action="Detail" asp-route-id="@task.Id" asp-route-projectId="@task.ProjectId"
+                                   class="stretched-link d-flex align-items-center justify-content-between flex-grow-1 min-w-0 text-decoration-none text-reset ps-1">
+                                    <div class="d-flex flex-column min-w-0 flex-grow-1 pe-2">
+                                        <p class="fw-bold text-dark mb-0 text-truncate" style="font-size: 0.95rem;">@task.Title</p>
+                                        <p class="small text-muted-light mb-0 text-truncate">@task.ProjectName &bull; @task.Status</p>
+                                    </div>
+                                    <span class="small fw-bold text-muted-light text-uppercase tracking-wider flex-shrink-0">@dueText</span>
+                                </a>
+                            </div>
+                        }
+                    }
+                    else
+                    {
+                        <div class="p-5 text-center">
+                            <div class="rounded-circle bg-light d-inline-flex align-items-center justify-content-center mb-3" style="width: 56px; height: 56px;">
+                                <span class="material-symbols-outlined text-muted-light" style="font-size: 28px;">task_alt</span>
+                            </div>
+                            <p class="text-muted-light small mb-2">No tasks assigned to you yet.</p>
+                            <a asp-controller="Projects" asp-action="Index" class="btn btn-sm btn-primary rounded-pill px-4 shadow-sm">Go to Projects</a>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <!-- Recent Activity Feed (Right Column) -->
+        <div class="col-12 col-xl-5 col-xxl-4 animate-fade-up delay-300">
+            <div class="bg-surface-light rounded-4 shadow-soft border border-border-light d-flex flex-column h-100">
+                <div class="px-4 py-3 border-bottom border-border-light">
+                    <h3 class="font-display fw-bold fs-5 text-dark mb-0">Recent Activity</h3>
+                </div>
+                <div class="p-4 d-flex flex-column gap-4 overflow-auto" style="min-height: 200px; max-height: 500px;">
+                    @if (dashboard.RecentActivities.Any())
+                    {
+                        <div class="position-relative ms-2">
+                            <!-- Timeline continuous line -->
+                            <div class="position-absolute border-start border-border-light" style="top: 16px; bottom: 0; left: 16px; z-index: 0;"></div>
+                            
+                            @foreach (var activity in dashboard.RecentActivities)
+                            {
+                                var icon = activity.ActionType switch {
+                                    "Create" => "add_task",
+                                    "Update" => "edit",
+                                    "StatusChange" => "swap_horiz",
+                                    "Assignment" => "person_add",
+                                    "Delete" => "delete",
+                                    _ => "notifications"
+                                };
+                                var colorClass = activity.ActionType switch {
+                                    "Create" => "bg-success text-white",
+                                    "Update" => "bg-primary text-white",
+                                    "StatusChange" => "bg-warning text-dark",
+                                    "Assignment" => "bg-info text-white",
+                                    "Delete" => "bg-danger text-white",
+                                    _ => "bg-secondary text-white"
+                                };
+
+                                <div class="d-flex align-items-start gap-3 mb-4 position-relative" style="z-index: 1;">
+                                    <!-- Activity Icon Badge -->
+                                    <div class="rounded-circle @colorClass d-flex align-items-center justify-content-center flex-shrink-0 shadow-sm" style="width: 32px; height: 32px; border: 4px solid var(--velocity-surface-light);">
+                                        <span class="material-symbols-outlined" style="font-size: 14px;">@icon</span>
+                                    </div>
+                                    
+                                    <!-- Activity Content -->
+                                    <div class="d-flex flex-column mt-1 w-100">
+                                        @if (activity.ActionType == "StatusChange" && !string.IsNullOrEmpty(activity.OldValue) && !string.IsNullOrEmpty(activity.NewValue))
+                                        {
+                                            <p class="mb-1 text-dark" style="font-size: 0.9rem; line-height: 1.4;">
+                                                <span class="fw-bold">@activity.UserName</span> changed task status from '@activity.OldValue' to '@activity.NewValue'
+                                            </p>
+                                        }
+                                        else
+                                        {
+                                            <p class="mb-1 text-dark" style="font-size: 0.9rem; line-height: 1.4;">
+                                                <span class="fw-bold">@activity.UserName</span> @activity.Description
+                                            </p>
+                                        }
+                                        
+                                        <div class="text-muted-light mt-1" style="font-size: 0.8rem; line-height: 1.4;">
+                                            Project: @activity.ProjectTitle<br/>
+                                            @activity.CreatedAt.ToRelativeTime()
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="text-center py-5">
+                            <span class="material-symbols-outlined text-muted-light opacity-50 mb-3" style="font-size: 48px;">history</span>
+                            <p class="text-muted-light small mb-0 fw-medium">No recent activity found.</p>
+                            <p class="text-muted-light small opacity-75">Events will appear here soon.</p>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@Html.AntiForgeryToken()
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeCharts();
+            loadDashboardData();
+        });
+
+        function velocityPrimary() {
+            return getComputedStyle(document.documentElement).getPropertyValue('--bs-primary').trim() || '#4F46E5';
+        }
+        function velocityPrimaryRgba(alpha) {
+            var rgb = getComputedStyle(document.documentElement).getPropertyValue('--bs-primary-rgb').trim() || '79, 70, 229';
+            return 'rgba(' + rgb + ', ' + alpha + ')';
+        }
+
+        function initializeCharts() {
+            var primary = velocityPrimary();
+            // Status Distribution Chart
+            const statusCtx = document.getElementById('statusChart').getContext('2d');
+            window.statusChart = new Chart(statusCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['To Do', 'In Progress', 'Review', 'Done'],
+                    datasets: [{
+                        data: [0, 0, 0, 0],
+                        backgroundColor: [primary, '#10b981', '#f59e0b', '#ef4444'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    }
+                }
+            });
+
+            // Project Progress Chart
+            const progressCtx = document.getElementById('progressChart').getContext('2d');
+            window.progressChart = new Chart(progressCtx, {
+                type: 'bar',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Completion %',
+                        data: [],
+                        backgroundColor: primary,
+                        borderRadius: 8
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 100,
+                            ticks: {
+                                callback: function(value) { return value + '%'; }
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: { display: false }
+                    }
+                }
+            });
+
+            // Activity Trend Chart
+            const activityCtx = document.getElementById('activityChart').getContext('2d');
+            window.activityChart = new Chart(activityCtx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Tasks Completed',
+                        data: [],
+                        borderColor: primary,
+                        backgroundColor: velocityPrimaryRgba(0.1),
+                        tension: 0.4,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                stepSize: 1
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: { display: false }
+                    }
+                }
+            });
+        }
+
+        async function loadDashboardData() {
+            try {
+                const response = await fetch('/Home/GetDashboardAnalytics');
+                const data = await response.json();
+                
+                updateStatusChart(data.taskStatusDistribution);
+                updateProgressChart(data.projectProgress);
+                updateActivityChart(data.weeklyActivity);
+            } catch (error) {
+                console.error('Error loading dashboard data:', error);
+            }
+        }
+
+        function updateStatusChart(data) {
+            if (window.statusChart && data) {
+                window.statusChart.data.datasets[0].data = [
+                    data.toDo || 0,
+                    data.inProgress || 0,
+                    data.review || 0,
+                    data.done || 0
+                ];
+                window.statusChart.update();
+            }
+        }
+
+        function updateProgressChart(data) {
+            if (window.progressChart && data) {
+                window.progressChart.data.labels = data.labels || [];
+                window.progressChart.data.datasets[0].data = data.values || [];
+                window.progressChart.update();
+            }
+        }
+
+        function updateActivityChart(data) {
+            if (window.activityChart && data) {
+                window.activityChart.data.labels = data.labels || [];
+                window.activityChart.data.datasets[0].data = data.values || [];
+                window.activityChart.update();
+            }
+        }
+
+        function refreshChart(chartId) {
+            const chart = window[chartId];
+            if (chart) {
+                chart.data.datasets[0].data = chart.data.datasets[0].data.map(() => 
+                    Math.floor(Math.random() * 100)
+                );
+                chart.update();
+            }
+        }
+
+        function changePeriod(period, button) {
+            // Update button states
+            document.querySelectorAll('[data-period]').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            button.classList.add('active');
+
+            // Reload data for new period
+            loadDashboardData();
+        }
+
+        // Existing task completion functionality
+        const getAntiForgeryToken = () => document.querySelector('input[name="__RequestVerificationToken"]')?.value;
+
+        document.querySelectorAll('.quick-done-btn').forEach(btn => {
+            btn.addEventListener('click', async (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+
+                const taskId = btn.getAttribute('data-task-id');
+                const projectId = btn.getAttribute('data-project-id');
+
+                if (!taskId || !projectId) return;
+
+                // Disable button to prevent double clicks
+                btn.style.pointerEvents = 'none';
+                btn.style.opacity = '0.5';
+
+                try {
+                    const res = await fetch('/ProjectTask/AjaxUpdateStatus', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/x-www-form-urlencoded',
+                            'RequestVerificationToken': getAntiForgeryToken()
+                        },
+                        body: new URLSearchParams({
+                            id: taskId,
+                            projectId: projectId,
+                            status: 3 // 'Done' status integer (MvcProject.Models.Enums.TaskStatus.Done)
+                        })
+                    });
+
+                    if (res.ok) {
+                        // Visually remove the row from dashboard or check it off
+                        const row = btn.closest('.task-row');
+                        if (row) {
+                            row.style.transition = 'all 0.3s ease-out';
+                            row.style.opacity = '0';
+                            row.style.transform = 'translateX(20px)';
+                            setTimeout(() => row.remove(), 300);
+                        }
+                        // Refresh charts after task completion
+                        setTimeout(() => loadDashboardData(), 500);
+                    } else {
+                        VelocityToast.error("Failed to mark task as done.");
+                        btn.style.pointerEvents = 'auto';
+                        btn.style.opacity = '1';
+                    }
+                } catch (err) {
+                    console.error(err);
+                    btn.style.pointerEvents = 'auto';
+                    btn.style.opacity = '1';
+                }
+            });
+        });
+    </script>
+}

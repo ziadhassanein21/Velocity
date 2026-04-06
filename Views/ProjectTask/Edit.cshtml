@@ -1,0 +1,203 @@
+@model MvcProject.ViewModels.ProjectTask.ProjectTaskEditViewModel
+@{
+    ViewData["Title"] = "Edit Task";
+}
+
+<div class="mx-auto pb-5" style="max-width: 800px;">
+    <!-- Navigation -->
+    <nav class="mb-4" aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a asp-controller="Projects" asp-action="Index" class="text-decoration-none text-muted">Projects</a></li>
+            <li class="breadcrumb-item"><a asp-controller="Projects" asp-action="Details" asp-route-projectId="@Model.ProjectId" class="text-decoration-none text-muted">Project Details</a></li>
+            <li class="breadcrumb-item"><a asp-action="Detail" asp-route-id="@Model.Id" asp-route-projectId="@Model.ProjectId" class="text-decoration-none text-muted">@Model.Title</a></li>
+            <li class="breadcrumb-item active text-dark" aria-current="page">Edit Task</li>
+        </ol>
+    </nav>
+
+    <div class="bg-surface-light rounded-4 border border-border-light p-4 p-sm-5 shadow-soft">
+        <h1 class="font-display fw-bold text-dark fs-3 mb-4">Edit Task</h1>
+
+        <form asp-action="Edit" method="post" enctype="multipart/form-data" id="mainEditForm">
+            <div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div>
+            <input type="hidden" asp-for="Id" />
+            <input type="hidden" asp-for="ProjectId" />
+
+            <div class="d-flex flex-column gap-4">
+                <!-- Title -->
+                <div>
+                    <label asp-for="Title" class="form-label fw-bold text-dark small text-uppercase tracking-wider">Title</label>
+                    <input asp-for="Title" class="form-control form-control-lg fs-6" placeholder="Task Title" />
+                    <span asp-validation-for="Title" class="text-danger small"></span>
+                </div>
+
+                <!-- Description -->
+                <div>
+                    <label asp-for="Description" class="form-label fw-bold text-dark small text-uppercase tracking-wider">Description</label>
+                    <textarea asp-for="Description" class="form-control" rows="4" placeholder="Describe the task..."></textarea>
+                    <span asp-validation-for="Description" class="text-danger small"></span>
+                </div>
+
+                <div class="row g-4">
+                    <!-- Status -->
+                    <div class="col-md-6">
+                        <label asp-for="Status" class="form-label fw-bold text-dark small text-uppercase tracking-wider">Status</label>
+                        <select asp-for="Status" class="form-select" asp-items="Html.GetEnumSelectList<MvcProject.Models.Enums.TaskStatus>()"></select>
+                        <span asp-validation-for="Status" class="text-danger small"></span>
+                    </div>
+
+                    <!-- Priority -->
+                    <div class="col-md-6">
+                        <label asp-for="Priority" class="form-label fw-bold text-dark small text-uppercase tracking-wider">Priority</label>
+                        <select asp-for="Priority" class="form-select" asp-items="Html.GetEnumSelectList<MvcProject.Models.Enums.TaskPriority>()"></select>
+                        <span asp-validation-for="Priority" class="text-danger small"></span>
+                    </div>
+                </div>
+
+                <div class="row g-4">
+                    <!-- Assignee -->
+                    <div class="col-md-6">
+                        <label asp-for="AssigneeId" class="form-label fw-bold text-dark small text-uppercase tracking-wider">Assignee</label>
+                        <select asp-for="AssigneeId" class="form-select" asp-items="Model.UsersList">
+                            <option value="">Unassigned</option>
+                        </select>
+                        <span asp-validation-for="AssigneeId" class="text-danger small"></span>
+                    </div>
+
+                    <!-- Deadline -->
+                    <div class="col-md-6">
+                        <label asp-for="Deadline" class="form-label fw-bold text-dark small text-uppercase tracking-wider">Deadline</label>
+                        <input asp-for="Deadline" type="date" class="form-control" />
+                        <span asp-validation-for="Deadline" class="text-danger small"></span>
+                    </div>
+                </div>
+
+                <!-- Existing Attachments -->
+                @if (Model.ExistingAttachments.Any())
+                {
+                    <div class="mt-2">
+                        <div class="d-flex align-items-center justify-content-between mb-2">
+                            <label class="form-label fw-bold text-dark small text-uppercase tracking-wider mb-0">Existing Attachments</label>
+                            <button type="button" class="btn btn-link text-danger text-decoration-none extra-small fw-bold p-0 shadow-none" data-bs-toggle="modal" data-bs-target="#deleteAllAttachmentsModal">
+                                <span class="material-symbols-outlined fs-6 align-middle">delete_sweep</span> Delete All
+                            </button>
+                        </div>
+                        <div class="d-flex flex-column gap-2">
+                            @foreach (var attachment in Model.ExistingAttachments)
+                            {
+                                <div class="d-flex align-items-center justify-content-between p-2 px-3 rounded-3 border border-border-light bg-white shadow-xs">
+                                    <div class="d-flex align-items-center gap-3 overflow-hidden">
+                                        <div class="bg-light rounded p-1 d-flex align-items-center justify-content-center">
+                                            <span class="material-symbols-outlined text-muted-light small">description</span>
+                                        </div>
+                                        <div class="min-w-0">
+                                            <p class="text-dark small fw-medium mb-0 text-truncate">@attachment.FileName</p>
+                                            <p class="text-muted-light extra-small mb-0">@attachment.SizeDisplay</p>
+                                        </div>
+                                    </div>
+                                    <button type="button" class="btn btn-link p-2 text-danger text-decoration-none shadow-none" data-bs-toggle="modal" data-bs-target="#deleteOneAttachmentModal" data-delete-url="@Url.Action("DeleteAttachment", "ProjectTask", new { id = attachment.Id, taskId = Model.Id, projectId = Model.ProjectId })" data-file-name="@attachment.FileName" title="Remove attachment">
+                                        <span class="material-symbols-outlined fs-6">close</span>
+                                    </button>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                }
+
+                <button type="submit" id="submit-delete-all-attachments" class="d-none" formaction="@Url.Action("DeleteAllAttachments", "ProjectTask", new { taskId = Model.Id, projectId = Model.ProjectId })" formmethod="post" tabindex="-1" aria-hidden="true">.</button>
+                <button type="submit" id="submit-delete-one-attachment" class="d-none" formmethod="post" formaction="" tabindex="-1" aria-hidden="true">.</button>
+
+                <!-- New Attachments -->
+                <div class="bg-light rounded-3 p-4 border border-border-light border-dashed">
+                    <label asp-for="NewAttachments" class="form-label fw-bold text-dark small text-uppercase tracking-wider mb-2">Add New Attachments</label>
+                    <div class="input-group">
+                        <span class="input-group-text bg-white border-end-0">
+                            <span class="material-symbols-outlined text-muted-light">attach_file</span>
+                        </span>
+                        <input asp-for="NewAttachments" class="form-control border-start-0 ps-0" type="file" multiple accept="@MvcProject.ViewModels.ProjectTask.TaskAttachmentConstants.AcceptAttribute" />
+                    </div>
+                    <p class="extra-small text-muted-light mt-2 mb-0">Maximum file size: 10MB per file. Allowed types: @MvcProject.ViewModels.ProjectTask.TaskAttachmentConstants.AllowedExtensionsDisplay</p>
+                    <span asp-validation-for="NewAttachments" class="text-danger small"></span>
+                </div>
+
+                <!-- Actions -->
+                <div class="d-flex align-items-center justify-content-end gap-3 pt-3 border-top border-border-light mt-2">
+                    <a asp-action="Detail" asp-route-id="@Model.Id" asp-route-projectId="@Model.ProjectId" class="btn btn-light fw-semibold">Cancel</a>
+                    <button type="submit" form="mainEditForm" class="btn btn-primary px-5 fw-semibold font-display shadow-sm">Save Changes</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="modal fade" id="deleteAllAttachmentsModal" tabindex="-1" aria-labelledby="deleteAllAttachmentsModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-soft rounded-4">
+            <div class="modal-header border-bottom border-border-light">
+                <h5 class="modal-title font-display fw-bold text-dark" id="deleteAllAttachmentsModalLabel">Delete all attachments?</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body text-muted-light small">
+                All files attached to this task will be removed permanently. This cannot be undone.
+            </div>
+            <div class="modal-footer border-top border-border-light">
+                <button type="button" class="btn btn-light border border-border-light" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-danger" id="confirmDeleteAllAttachmentsBtn">Delete all</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="deleteOneAttachmentModal" tabindex="-1" aria-labelledby="deleteOneAttachmentModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-soft rounded-4">
+            <div class="modal-header border-bottom border-border-light">
+                <h5 class="modal-title font-display fw-bold text-dark" id="deleteOneAttachmentModalLabel">Remove attachment?</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body text-muted-light small">
+                <span id="deleteOneAttachmentFileName" class="text-dark fw-medium"></span> will be removed permanently.
+            </div>
+            <div class="modal-footer border-top border-border-light">
+                <button type="button" class="btn btn-light border border-border-light" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-danger" id="confirmDeleteOneAttachmentBtn">Remove</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.getElementById('confirmDeleteAllAttachmentsBtn')?.addEventListener('click', function () {
+            document.getElementById('submit-delete-all-attachments')?.click();
+        });
+        document.getElementById('deleteOneAttachmentModal')?.addEventListener('show.bs.modal', function (e) {
+            const t = e.relatedTarget;
+            const url = t?.getAttribute('data-delete-url') || '';
+            const name = t?.getAttribute('data-file-name') || 'This file';
+            document.getElementById('submit-delete-one-attachment')?.setAttribute('formaction', url);
+            const el = document.getElementById('deleteOneAttachmentFileName');
+            if (el) el.textContent = name;
+        });
+        document.getElementById('confirmDeleteOneAttachmentBtn')?.addEventListener('click', function () {
+            document.getElementById('submit-delete-one-attachment')?.click();
+        });
+    </script>
+}
+
+<style>
+    .extra-small {
+        font-size: 0.75rem;
+    }
+    .shadow-soft {
+        box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+    }
+    .shadow-xs {
+        box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+    }
+    .border-dashed {
+        border-style: dashed !important;
+    }
+    .form-control-lg {
+        padding: 0.75rem 1rem;
+    }
+</style>

@@ -1,0 +1,93 @@
+@{
+    // Define the marketing content for the carousel
+    var slideContent = new[]
+    {
+        new { Title = "Streamline your<br />workflow.", Description = "Velocity removes the friction of task tracking with an exceptionally clean, spacious interface that highlights progress and blocks out noise." },
+        new { Title = "Collaborate<br />seamlessly.", Description = "Keep your team aligned and focused. Share updates, manage deadlines, and build the future together securely and efficiently." },
+        new { Title = "Insights that<br />matter.", Description = "Gain clear visibility into your project's health. Track completion rates and spot bottlenecks before they impact your timeline." }
+    };
+}
+
+<!-- Left Panel (Carousel) -->
+<section class="left-bg-gradient position-relative flex-grow-1 d-none d-md-flex flex-column justify-content-between p-5 text-white overflow-hidden">
+    <div class="glass-shape-1"></div>
+    <div class="glass-shape-2"></div>
+    
+    <!-- Top Branding -->
+    <div class="position-relative z-1 d-flex align-items-center gap-2">
+        <div class="d-flex align-items-center justify-content-center rounded" style="width: 32px; height: 32px; background-color: rgba(255,255,255,0.2);">
+            <svg class="text-white" style="width: 20px; height: 20px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><rect height="18" rx="4" stroke-width="2" width="18" x="3" y="3"></rect><path d="M8 10v4m4-6v6m4-2v2" stroke-linecap="round" stroke-width="2"></path></svg>
+        </div>
+        <span class="fs-5 fw-semibold tracking-wide">Velocity</span>
+    </div>
+    
+    <!-- Carousel Track -->
+    <div class="position-relative z-1 mt-5 mb-auto" style="max-width: 32rem; min-height: 14rem;" id="auth-carousel-track">
+        @for(int i = 0; i < slideContent.Length; i++)
+        {
+            var slide = slideContent[i];
+            var activeClass = i == 0 ? "active" : "";
+            <div class="carousel-content @activeClass" data-slide-index="@i">
+                <h1 class="font-display fw-bold text-white mb-4" style="font-size: 3.5rem; line-height: 1.1;">
+                    @Html.Raw(slide.Title)
+                </h1>
+                <p class="fs-5 text-white-50 fw-light" style="line-height: 1.6;">
+                    @slide.Description
+                </p>
+            </div>
+        }
+    </div>
+    
+    <!-- Carousel Indicators -->
+    <div class="position-relative z-1 d-flex gap-2 pb-3" id="auth-carousel-indicators">
+        @for(int i = 0; i < slideContent.Length; i++)
+        {
+            var activeIndicator = i == 0 ? "active" : "";
+            <div class="carousel-indicator @activeIndicator" data-slide-target="@i"></div>
+        }
+    </div>
+</section>
+
+<script>
+    (function() {
+        var currentIndex = 0;
+        var slides = document.querySelectorAll('.carousel-content');
+        var indicators = document.querySelectorAll('.carousel-indicator');
+        var totalSlides = slides.length;
+        var intervalId = null;
+
+        function showSlide(index) {
+            slides.forEach(function(s) { s.classList.remove('active'); });
+            indicators.forEach(function(i) { i.classList.remove('active'); });
+
+            slides[index].classList.add('active');
+            indicators[index].classList.add('active');
+            currentIndex = index;
+        }
+
+        function nextSlide() {
+            var nextIndex = (currentIndex + 1) % totalSlides;
+            showSlide(nextIndex);
+        }
+
+        function startAutoplay() {
+            if (intervalId) clearInterval(intervalId);
+            intervalId = setInterval(nextSlide, 5000);
+        }
+
+        function resetAutoplay() {
+            startAutoplay();
+        }
+
+        indicators.forEach(function(indicator) {
+            indicator.addEventListener('click', function() {
+                var targetIndex = parseInt(this.getAttribute('data-slide-target'));
+                showSlide(targetIndex);
+                resetAutoplay();
+            });
+        });
+
+        // Initialize autoplay
+        startAutoplay();
+    })();
+</script>

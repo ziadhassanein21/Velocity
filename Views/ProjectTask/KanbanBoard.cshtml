@@ -1,0 +1,480 @@
+@using MvcProject.Models.Enums
+@model MvcProject.ViewModels.ProjectTask.KanbanBoardViewModel
+@{
+    ViewData["Title"] = "Kanban Board";
+}
+
+<div class="mx-auto pb-5" style="max-width: 1400px;">
+    <nav class="mb-3" aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a asp-controller="Home" asp-action="Dashboard" class="text-decoration-none text-muted">Dashboard</a></li>
+            <li class="breadcrumb-item"><a asp-controller="ProjectTask" asp-action="AllTasks" class="text-decoration-none text-muted">Tasks</a></li>
+            <li class="breadcrumb-item active text-dark" aria-current="page">Kanban Board</li>
+        </ol>
+    </nav>
+    <!-- Header -->
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-3 mb-4">
+        <div>
+            <h2 class="font-display fw-bold fs-3 text-dark tracking-tight mb-1">Kanban Board</h2>
+            <p class="text-muted-light small mb-0">Drag and drop tasks to update their status</p>
+        </div>
+        
+        <div class="d-flex align-items-center gap-3">
+            <!-- Project Filter -->
+            <div>
+                <select id="project-filter" class="form-select form-select-sm" style="min-width: 200px;">
+                    @foreach (var option in Model.ProjectOptions)
+                    {
+                        <option value="@option.Value" selected="@option.Selected">@option.Text</option>
+                    }
+                </select>
+            </div>
+            
+            <!-- Task Count -->
+            <div class="bg-surface-light rounded-3 px-3 py-2 border border-border-light">
+                <span class="small fw-bold text-muted-light">@Model.TotalTasks Tasks</span>
+            </div>
+            
+            <!-- View Toggle -->
+            <div class="btn-group btn-group-sm" role="group">
+                <a asp-action="AllTasks" class="btn btn-outline-secondary">
+                    <span class="material-symbols-outlined fs-6 align-middle me-1">list</span>List
+                </a>
+                <a asp-action="KanbanBoard" class="btn btn-primary">
+                    <span class="material-symbols-outlined fs-6 align-middle me-1">view_kanban</span>Board
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Kanban Board -->
+    <div class="row g-3" id="kanban-board">
+        <!-- To Do Column -->
+        <div class="col-12 col-md-6 col-lg-3">
+            <div class="kanban-column" data-status="1">
+                <div class="kanban-header">
+                    <div class="d-flex align-items-center justify-content-between">
+                        <div class="d-flex align-items-center gap-2">
+                            <div class="kanban-status-badge todo"></div>
+                            <h3 class="font-display fw-semibold fs-6 text-dark mb-0">To Do</h3>
+                            <span class="badge bg-light text-muted border border-border-light rounded-pill small">@Model.ToDoTasks.Count</span>
+                        </div>
+                        <button class="btn btn-sm btn-link text-muted-light p-0" onclick="addNewTask(1)">
+                            <span class="material-symbols-outlined fs-5">add</span>
+                        </button>
+                    </div>
+                </div>
+                <div class="kanban-tasks" data-status="1">
+                    @foreach (var task in Model.ToDoTasks)
+                    {
+                        @await Html.PartialAsync("_KanbanTaskCard", task)
+                    }
+                </div>
+            </div>
+        </div>
+
+        <!-- In Progress Column -->
+        <div class="col-12 col-md-6 col-lg-3">
+            <div class="kanban-column" data-status="2">
+                <div class="kanban-header">
+                    <div class="d-flex align-items-center justify-content-between">
+                        <div class="d-flex align-items-center gap-2">
+                            <div class="kanban-status-badge inprogress"></div>
+                            <h3 class="font-display fw-semibold fs-6 text-dark mb-0">In Progress</h3>
+                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill small">@Model.InProgressTasks.Count</span>
+                        </div>
+                        <button class="btn btn-sm btn-link text-muted-light p-0" onclick="addNewTask(2)">
+                            <span class="material-symbols-outlined fs-5">add</span>
+                        </button>
+                    </div>
+                </div>
+                <div class="kanban-tasks" data-status="2">
+                    @foreach (var task in Model.InProgressTasks)
+                    {
+                        @await Html.PartialAsync("_KanbanTaskCard", task)
+                    }
+                </div>
+            </div>
+        </div>
+
+        <!-- Review Column -->
+        <div class="col-12 col-md-6 col-lg-3">
+            <div class="kanban-column" data-status="3">
+                <div class="kanban-header">
+                    <div class="d-flex align-items-center justify-content-between">
+                        <div class="d-flex align-items-center gap-2">
+                            <div class="kanban-status-badge review"></div>
+                            <h3 class="font-display fw-semibold fs-6 text-dark mb-0">Review</h3>
+                            <span class="badge bg-warning-subtle text-warning border border-warning-subtle rounded-pill small">@Model.ReviewTasks.Count</span>
+                        </div>
+                        <button class="btn btn-sm btn-link text-muted-light p-0" onclick="addNewTask(3)">
+                            <span class="material-symbols-outlined fs-5">add</span>
+                        </button>
+                    </div>
+                </div>
+                <div class="kanban-tasks" data-status="3">
+                    @foreach (var task in Model.ReviewTasks)
+                    {
+                        @await Html.PartialAsync("_KanbanTaskCard", task)
+                    }
+                </div>
+            </div>
+        </div>
+
+        <!-- Done Column -->
+        <div class="col-12 col-md-6 col-lg-3">
+            <div class="kanban-column" data-status="4">
+                <div class="kanban-header">
+                    <div class="d-flex align-items-center justify-content-between">
+                        <div class="d-flex align-items-center gap-2">
+                            <div class="kanban-status-badge done"></div>
+                            <h3 class="font-display fw-semibold fs-6 text-dark mb-0">Done</h3>
+                            <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill small">@Model.DoneTasks.Count</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="kanban-tasks" data-status="4">
+                    @foreach (var task in Model.DoneTasks)
+                    {
+                        @await Html.PartialAsync("_KanbanTaskCard", task)
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Task Detail Modal -->
+<div class="modal fade" id="taskModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title font-display fw-bold">Task Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="taskModalBody">
+                <!-- Content will be loaded dynamically -->
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="kanbanDeleteTaskModal" tabindex="-1" aria-labelledby="kanbanDeleteTaskModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-soft rounded-4">
+            <div class="modal-header border-bottom border-border-light">
+                <h5 class="modal-title font-display fw-bold text-dark" id="kanbanDeleteTaskModalLabel">Delete task?</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body text-muted-light small">
+                This task will be permanently deleted. This cannot be undone.
+            </div>
+            <div class="modal-footer border-top border-border-light">
+                <button type="button" class="btn btn-light border border-border-light" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-danger" id="kanbanDeleteTaskConfirmBtn">Delete task</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@Html.AntiForgeryToken()
+@section Scripts {
+    <script>
+        let draggedElement = null;
+        let draggedTaskId = null;
+        let draggedProjectId = null;
+
+        let pendingKanbanDelete = { taskId: null, projectId: null };
+
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeDragAndDrop();
+            initializeProjectFilter();
+            initializeKanbanDelete();
+        });
+
+        function initializeKanbanDelete() {
+            const board = document.getElementById('kanban-board');
+            const modalEl = document.getElementById('kanbanDeleteTaskModal');
+            const confirmBtn = document.getElementById('kanbanDeleteTaskConfirmBtn');
+            if (!board || !modalEl || !confirmBtn) return;
+
+            board.addEventListener('click', function(e) {
+                const trigger = e.target.closest('[data-kanban-delete]');
+                if (!trigger) return;
+                e.preventDefault();
+                e.stopPropagation();
+                pendingKanbanDelete.taskId = trigger.getAttribute('data-task-id');
+                pendingKanbanDelete.projectId = trigger.getAttribute('data-project-id');
+                let m = bootstrap.Modal.getInstance(modalEl);
+                if (!m) m = new bootstrap.Modal(modalEl);
+                m.show();
+            });
+
+            confirmBtn.addEventListener('click', async function() {
+                const taskId = pendingKanbanDelete.taskId;
+                const projectId = pendingKanbanDelete.projectId;
+                const m = bootstrap.Modal.getInstance(modalEl);
+                m?.hide();
+                pendingKanbanDelete = { taskId: null, projectId: null };
+                if (!taskId || !projectId) return;
+
+                const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value;
+                const body = new URLSearchParams();
+                body.append('__RequestVerificationToken', token || '');
+                try {
+                    const res = await fetch('/ProjectTask/AjaxDelete?id=' + encodeURIComponent(taskId) + '&projectId=' + encodeURIComponent(projectId), {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                        body: body.toString()
+                    });
+                    const data = res.ok ? await res.json().catch(() => ({})) : null;
+                    if (res.ok && data && data.success) {
+                        VelocityToast.success('Task deleted');
+                        document.querySelector('.kanban-task-card[data-task-id="' + taskId + '"]')?.remove();
+                        updateTaskCounts();
+                    } else {
+                        VelocityToast.error('Failed to delete task');
+                    }
+                } catch (err) {
+                    console.error(err);
+                    VelocityToast.error('An error occurred while deleting the task');
+                }
+            });
+        }
+
+        function initializeDragAndDrop() {
+            const taskCards = document.querySelectorAll('.kanban-task-card');
+            const taskContainers = document.querySelectorAll('.kanban-tasks');
+
+            taskCards.forEach(card => {
+                card.draggable = true;
+                
+                card.addEventListener('dragstart', function(e) {
+                    draggedElement = this;
+                    draggedTaskId = this.dataset.taskId;
+                    draggedProjectId = this.dataset.projectId;
+                    this.style.opacity = '0.5';
+                    e.dataTransfer.effectAllowed = 'move';
+                });
+
+                card.addEventListener('dragend', function(e) {
+                    this.style.opacity = '';
+                    draggedElement = null;
+                    draggedTaskId = null;
+                    draggedProjectId = null;
+                });
+
+                card.addEventListener('click', function(e) {
+                    if (!e.target.closest('.task-actions')) {
+                        openTaskModal(this.dataset.taskId, this.dataset.projectId);
+                    }
+                });
+            });
+
+            taskContainers.forEach(container => {
+                container.addEventListener('dragover', function(e) {
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = 'move';
+                    
+                    const afterElement = getDragAfterElement(container, e.clientY);
+                    if (afterElement == null) {
+                        container.appendChild(draggedElement);
+                    } else {
+                        container.insertBefore(draggedElement, afterElement);
+                    }
+                });
+
+                container.addEventListener('drop', function(e) {
+                    e.preventDefault();
+                    const newStatus = parseInt(this.dataset.status);
+                    updateTaskStatus(draggedTaskId, draggedProjectId, newStatus);
+                });
+            });
+        }
+
+        function getDragAfterElement(container, y) {
+            const draggableElements = [...container.querySelectorAll('.kanban-task-card:not(.dragging)')];
+            
+            return draggableElements.reduce((closest, child) => {
+                const box = child.getBoundingClientRect();
+                const offset = y - box.top - box.height / 2;
+                
+                if (offset < 0 && offset > closest.offset) {
+                    return { offset: offset, element: child };
+                } else {
+                    return closest;
+                }
+            }, { offset: Number.NEGATIVE_INFINITY }).element;
+        }
+
+        async function updateTaskStatus(taskId, projectId, newStatus) {
+            try {
+                const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value;
+                
+                const response = await fetch('/ProjectTask/UpdateTaskStatus', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'RequestVerificationToken': token || ''
+                    },
+                    body: JSON.stringify({
+                        taskId: parseInt(taskId),
+                        projectId: parseInt(projectId),
+                        newStatus: newStatus
+                    })
+                });
+
+                const result = await response.json();
+                
+                if (result.success) {
+                    VelocityToast.success('Task status updated successfully');
+                    updateTaskCounts();
+                } else {
+                    VelocityToast.error(result.message || 'Failed to update task status');
+                    // Refresh the page if update failed
+                    setTimeout(() => window.location.reload(), 1000);
+                }
+            } catch (error) {
+                console.error('Error updating task status:', error);
+                VelocityToast.error('An error occurred while updating task status');
+                setTimeout(() => window.location.reload(), 1000);
+            }
+        }
+
+        function updateTaskCounts() {
+            const columns = document.querySelectorAll('.kanban-column');
+            columns.forEach(column => {
+                const status = column.dataset.status;
+                const tasks = column.querySelectorAll('.kanban-task-card');
+                const badge = column.querySelector('.badge');
+                if (badge) {
+                    badge.textContent = tasks.length;
+                }
+            });
+        }
+
+        function initializeProjectFilter() {
+            const projectFilter = document.getElementById('project-filter');
+            projectFilter.addEventListener('change', function() {
+                const projectId = this.value ? parseInt(this.value) : null;
+                window.location.href = `/ProjectTask/KanbanBoard${projectId ? `?projectId=${projectId}` : ''}`;
+            });
+        }
+
+        function openTaskModal(taskId, projectId) {
+            const modal = document.getElementById('taskModal');
+            const modalBody = document.getElementById('taskModalBody');
+            
+            modalBody.innerHTML = '<div class="text-center p-4"><div class="spinner-border text-primary" role="status"></div></div>';
+            
+            fetch(`/ProjectTask/AjaxDetail?id=${taskId}&projectId=${projectId}`)
+                .then(response => response.text())
+                .then(html => {
+                    modalBody.innerHTML = html;
+                    const bsModal = new bootstrap.Modal(modal);
+                    bsModal.show();
+                })
+                .catch(error => {
+                    console.error('Error loading task details:', error);
+                    modalBody.innerHTML = '<div class="alert alert-danger">Failed to load task details</div>';
+                });
+        }
+
+        function addNewTask(status) {
+            // This would open a modal to create a new task with the specified status
+            VelocityToast.info('Create task feature coming soon!');
+        }
+    </script>
+}
+
+<style>
+.kanban-column {
+    background: var(--velocity-surface-light);
+    border-radius: 12px;
+    border: 1px solid var(--velocity-border-light);
+    box-shadow: var(--shadow-soft);
+    min-height: 500px;
+    display: flex;
+    flex-direction: column;
+}
+
+.kanban-header {
+    padding: 1rem;
+    border-bottom: 1px solid var(--velocity-border-light);
+    background: var(--velocity-bg-light);
+    border-radius: 12px 12px 0 0;
+}
+
+.kanban-status-badge {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+}
+
+.kanban-status-badge.todo { background-color: var(--bs-primary); }
+.kanban-status-badge.inprogress { background-color: #10b981; }
+.kanban-status-badge.review { background-color: #f59e0b; }
+.kanban-status-badge.done { background-color: #ef4444; }
+
+.kanban-tasks {
+    padding: 0.75rem;
+    flex: 1;
+    overflow-y: auto;
+    min-height: 400px;
+}
+
+.kanban-task-card {
+    background: white;
+    border: 1px solid var(--velocity-border-light);
+    border-radius: 8px;
+    padding: 1rem;
+    margin-bottom: 0.75rem;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    position: relative;
+}
+
+.kanban-task-card:hover {
+    box-shadow: var(--shadow-hover);
+    transform: translateY(-2px);
+}
+
+.kanban-task-card.dragging {
+    opacity: 0.5;
+    transform: rotate(5deg);
+}
+
+.task-priority {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.5rem;
+    width: 4px;
+    height: 24px;
+    border-radius: 2px;
+}
+
+.task-priority.high { background-color: #ef4444; }
+.task-priority.medium { background-color: #f59e0b; }
+.task-priority.low { background-color: #10b981; }
+
+.task-title {
+    font-weight: 600;
+    font-size: 0.875rem;
+    margin-bottom: 0.5rem;
+    color: var(--velocity-text-light);
+    line-height: 1.4;
+}
+
+.task-meta {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.75rem;
+    color: var(--velocity-muted-light);
+}
+
+.task-overdue {
+    color: #ef4444;
+    font-weight: 500;
+}
+</style>

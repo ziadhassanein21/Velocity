@@ -1,0 +1,554 @@
+@model MvcProject.ViewModels.ProjectTask.AllTasksViewModel
+@{
+    ViewData["Title"] = "Tasks Explorer";
+}
+
+<div class="mx-auto pb-5" style="max-width: 1200px;">
+    <nav class="mb-3" aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a asp-controller="Home" asp-action="Dashboard" class="text-decoration-none text-muted">Dashboard</a></li>
+            <li class="breadcrumb-item active text-dark" aria-current="page">Tasks Explorer</li>
+        </ol>
+    </nav>
+    
+    <!-- Header with Search and Filters -->
+    <div class="mb-4">
+        <div class="d-flex align-items-center justify-content-between flex-wrap gap-3 mb-3">
+            <div>
+                <h2 class="font-display fw-bold fs-3 text-dark tracking-tight mb-1">Tasks Explorer</h2>
+                <p class="text-muted-light small mb-0">Browse and search through all tasks across your projects.</p>
+            </div>
+            @if (Model.HasActiveFilters)
+            {
+                <a asp-action="AllTasks" class="btn btn-outline-secondary btn-sm rounded-pill">
+                    <span class="material-symbols-outlined fs-6 align-middle me-1">clear</span>Clear Filters
+                </a>
+            }
+        </div>
+
+        <!-- Search Bar -->
+        <div class="position-relative mb-3" style="max-width: 500px;">
+            <form asp-action="AllTasks" method="get" id="search-form">
+                <span class="material-symbols-outlined position-absolute top-50 translate-middle-y text-muted-light fs-5" style="left: 12px;">search</span>
+                <input type="text" name="searchTerm" value="@Model.SearchTerm" 
+                       class="form-control bg-surface-light border-border-light rounded-3 shadow-none text-dark" 
+                       style="padding-left: 40px; font-size: 0.875rem;" 
+                       placeholder="Search tasks, projects, or assignees..." 
+                       autocomplete="off" />
+                
+                <!-- Hidden fields for filters -->
+                <input type="hidden" name="statusFilter" value="@Model.StatusFilter" />
+                <input type="hidden" name="priorityFilter" value="@Model.PriorityFilter" />
+                <input type="hidden" name="projectFilter" value="@Model.ProjectFilter" />
+                <input type="hidden" name="assignedToFilter" value="@Model.AssignedToFilter" />
+                <input type="hidden" name="overdueOnly" value="@Model.OverdueOnly" />
+                <input type="hidden" name="dueDateFilter" value="@Model.DueDateFilter?.ToString("yyyy-MM-dd")" />
+            </form>
+        </div>
+
+        <!-- Advanced Filters -->
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+            <button class="btn btn-outline-secondary btn-sm rounded-pill" type="button" data-bs-toggle="collapse" data-bs-target="#filter-panel">
+                <span class="material-symbols-outlined fs-6 align-middle me-1">tune</span>Advanced Filters
+                @if (Model.HasActiveFilters)
+                {
+                    <span class="badge bg-primary ms-1 rounded-pill">Active</span>
+                }
+            </button>
+            
+            <!-- Active Filter Pills -->
+            @if (!string.IsNullOrEmpty(Model.SearchTerm))
+            {
+                <span class="badge bg-light text-dark border border-border-light rounded-pill">
+                    Search: "@Model.SearchTerm"
+                    <a href="#" class="ms-1 text-decoration-none" onclick="clearFilter('searchTerm')">&times;</a>
+                </span>
+            }
+            @if (Model.StatusFilter.HasValue)
+            {
+                <span class="badge bg-light text-dark border border-border-light rounded-pill">
+                    Status: @Model.StatusFilter.Value
+                    <a href="#" class="ms-1 text-decoration-none" onclick="clearFilter('statusFilter')">&times;</a>
+                </span>
+            }
+            @if (Model.PriorityFilter.HasValue)
+            {
+                <span class="badge bg-light text-dark border border-border-light rounded-pill">
+                    Priority: @Model.PriorityFilter.Value
+                    <a href="#" class="ms-1 text-decoration-none" onclick="clearFilter('priorityFilter')">&times;</a>
+                </span>
+            }
+            @if (Model.OverdueOnly == true)
+            {
+                <span class="badge bg-danger text-white rounded-pill">
+                    Overdue Only
+                    <a href="#" class="ms-1 text-decoration-none text-white" onclick="clearFilter('overdueOnly')">&times;</a>
+                </span>
+            }
+        </div>
+
+        <!-- Collapsible Filter Panel -->
+        <div class="collapse @(Model.HasActiveFilters ? "show" : "")" id="filter-panel">
+            <div class="bg-surface-light rounded-3 p-4 mt-3 border border-border-light">
+                <form asp-action="AllTasks" method="get" id="filter-form">
+                    <div class="row g-3">
+                        <div class="col-md-6 col-lg-3">
+                            <label class="form-label fw-semibold text-dark small">Status</label>
+                            <select name="statusFilter" class="form-select form-select-sm">
+                                <option value="">All Statuses</option>
+                                @foreach (var option in Model.StatusOptions)
+                                {
+                                    <option value="@option.Value" selected="@option.Selected">@option.Text</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-6 col-lg-3">
+                            <label class="form-label fw-semibold text-dark small">Priority</label>
+                            <select name="priorityFilter" class="form-select form-select-sm">
+                                <option value="">All Priorities</option>
+                                @foreach (var option in Model.PriorityOptions)
+                                {
+                                    <option value="@option.Value" selected="@option.Selected">@option.Text</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-6 col-lg-3">
+                            <label class="form-label fw-semibold text-dark small">Project</label>
+                            <select name="projectFilter" class="form-select form-select-sm">
+                                <option value="">All Projects</option>
+                                @foreach (var option in Model.ProjectOptions)
+                                {
+                                    <option value="@option.Value" selected="@option.Selected">@option.Text</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-6 col-lg-3">
+                            <label class="form-label fw-semibold text-dark small">Assigned To</label>
+                            <select name="assignedToFilter" class="form-select form-select-sm">
+                                <option value="">Anyone</option>
+                                @foreach (var option in Model.AssignedToOptions)
+                                {
+                                    <option value="@option.Value" selected="@option.Selected">@option.Text</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-6 col-lg-4">
+                            <label class="form-label fw-semibold text-dark small">Due Date</label>
+                            <input type="date" name="dueDateFilter" value="@Model.DueDateFilter?.ToString("yyyy-MM-dd")" 
+                                   class="form-control form-control-sm" />
+                        </div>
+                        <div class="col-md-6 col-lg-4">
+                            <label class="form-label fw-semibold text-dark small d-block">&nbsp;</label>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="overdueOnly" value="true" 
+                                       @(Model.OverdueOnly == true ? "checked" : "") />
+                                <label class="form-check-label small">Overdue tasks only</label>
+                            </div>
+                        </div>
+                        <div class="col-md-12 col-lg-4">
+                            <label class="form-label fw-semibold text-dark small d-block">&nbsp;</label>
+                            <div class="d-flex gap-2">
+                                <button type="submit" class="btn btn-primary btn-sm rounded-pill">Apply Filters</button>
+                                <a asp-action="AllTasks" class="btn btn-outline-secondary btn-sm rounded-pill">Reset</a>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Preserve search term -->
+                    <input type="hidden" name="searchTerm" value="@Model.SearchTerm" />
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Present Tasks Section -->
+    <div class="mb-5">
+        <div class="d-flex align-items-center justify-content-between mb-3">
+            <div class="d-flex align-items-center gap-2">
+                <span class="material-symbols-outlined text-primary">schedule</span>
+                <h3 class="font-display fw-semibold text-dark fs-5 mb-0">Upcoming & Active</h3>
+                <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill small ms-2">@Model.TotalPresentTasks</span>
+            </div>
+            
+            <!-- Bulk Operations Toolbar -->
+            <div class="d-flex align-items-center gap-2" id="bulk-operations-toolbar" style="display: none;">
+                <span class="small text-muted-light" id="selected-count">0 selected</span>
+                
+                <!-- Status Change Dropdown -->
+                <div class="dropdown">
+                    <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown">
+                        <span class="material-symbols-outlined fs-6 align-middle me-1">swap_horiz</span>Change Status
+                    </button>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item bulk-status-change" data-status="1">To Do</a></li>
+                        <li><a class="dropdown-item bulk-status-change" data-status="2">In Progress</a></li>
+                        <li><a class="dropdown-item bulk-status-change" data-status="3">Review</a></li>
+                        <li><a class="dropdown-item bulk-status-change" data-status="4">Done</a></li>
+                    </ul>
+                </div>
+                
+                <!-- Priority Change Dropdown -->
+                <div class="dropdown">
+                    <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown">
+                        <span class="material-symbols-outlined fs-6 align-middle me-1">flag</span>Change Priority
+                    </button>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item bulk-priority-change" data-priority="1">High</a></li>
+                        <li><a class="dropdown-item bulk-priority-change" data-priority="2">Medium</a></li>
+                        <li><a class="dropdown-item bulk-priority-change" data-priority="3">Low</a></li>
+                    </ul>
+                </div>
+                
+                <!-- Delete Button -->
+                <button class="btn btn-sm btn-outline-danger" id="bulk-delete-btn">
+                    <span class="material-symbols-outlined fs-6 align-middle me-1">delete</span>Delete
+                </button>
+            </div>
+        </div>
+        
+        <div class="bg-surface-light rounded-4 shadow-soft border border-border-light overflow-hidden">
+            <!-- Select All Bar -->
+            <div class="d-flex align-items-center justify-content-between p-2 border-bottom border-border-light bg-light">
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="select-all-tasks">
+                    <label class="form-check-label small fw-medium" for="select-all-tasks">Select all tasks</label>
+                </div>
+            </div>
+            
+            @if (Model.PresentTasks.Any())
+            {
+                <div class="task-list">
+                    @foreach (var task in Model.PresentTasks)
+                    {
+                        @await Html.PartialAsync("_TaskRow", task)
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="p-5 text-center">
+                    <div class="bg-light rounded-circle d-inline-flex align-items-center justify-content-center mb-3" style="width: 48px; height: 48px;">
+                        <span class="material-symbols-outlined text-muted-light">task</span>
+                    </div>
+                    <p class="text-muted-light small">No active or upcoming tasks found.</p>
+                </div>
+            }
+        </div>
+    </div>
+
+    <!-- Past Tasks Section -->
+    <div>
+        <div class="d-flex align-items-center gap-2 mb-3">
+            <span class="material-symbols-outlined text-muted-light">history</span>
+            <h3 class="font-display fw-semibold text-dark fs-5 mb-0">History & Past Deadlines</h3>
+            <span class="badge bg-light text-muted border border-border-light rounded-pill small ms-2">@Model.TotalPastTasks</span>
+        </div>
+        
+        <div class="bg-surface-light rounded-4 shadow-soft border border-border-light overflow-hidden">
+            <!-- Select All Bar for Past Tasks -->
+            <div class="d-flex align-items-center justify-content-between p-2 border-bottom border-border-light bg-light">
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="select-all-past-tasks">
+                    <label class="form-check-label small fw-medium" for="select-all-past-tasks">Select all past tasks</label>
+                </div>
+            </div>
+            
+            @if (Model.PastTasks.Any())
+            {
+                <div class="task-list">
+                    @foreach (var task in Model.PastTasks)
+                    {
+                        @await Html.PartialAsync("_TaskRow", task)
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="p-5 text-center">
+                    <p class="text-muted-light small mb-0 italic">No past tasks found.</p>
+                </div>
+            }
+        </div>
+    </div>
+
+    <!-- Pagination -->
+    @{
+        var totalPages = Math.Max(
+            (int)Math.Ceiling((double)Model.TotalPresentTasks / Model.PageSize),
+            (int)Math.Ceiling((double)Model.TotalPastTasks / Model.PageSize)
+        );
+    }
+    @if (totalPages > 1)
+    {
+        <nav aria-label="Page navigation" class="mt-4">
+            <ul class="pagination justify-content-center gap-1">
+                <li class="page-item @(Model.CurrentPage <= 1 ? "disabled" : "")">
+                    <a class="page-link rounded-3 border-border-light bg-surface-light text-dark shadow-none" 
+                       asp-action="AllTasks" 
+                       asp-route-searchTerm="@Model.SearchTerm"
+                       asp-route-statusFilter="@Model.StatusFilter"
+                       asp-route-priorityFilter="@Model.PriorityFilter"
+                       asp-route-projectFilter="@Model.ProjectFilter"
+                       asp-route-assignedToFilter="@Model.AssignedToFilter"
+                       asp-route-dueDateFilter="@Model.DueDateFilter?.ToString("yyyy-MM-dd")"
+                       asp-route-overdueOnly="@Model.OverdueOnly"
+                       asp-route-page="@(Model.CurrentPage - 1)" 
+                       aria-label="Previous">
+                        <span class="material-symbols-outlined" style="font-size: 16px; vertical-align: middle;">chevron_left</span>
+                    </a>
+                </li>
+                @for (int i = 1; i <= totalPages; i++)
+                {
+                    <li class="page-item @(i == Model.CurrentPage ? "active" : "")">
+                        <a class="page-link rounded-3 shadow-none @(i == Model.CurrentPage ? "bg-primary border-primary text-white" : "border-border-light bg-surface-light text-dark")" 
+                           asp-action="AllTasks"
+                           asp-route-searchTerm="@Model.SearchTerm"
+                           asp-route-statusFilter="@Model.StatusFilter"
+                           asp-route-priorityFilter="@Model.PriorityFilter"
+                           asp-route-projectFilter="@Model.ProjectFilter"
+                           asp-route-assignedToFilter="@Model.AssignedToFilter"
+                           asp-route-dueDateFilter="@Model.DueDateFilter?.ToString("yyyy-MM-dd")"
+                           asp-route-overdueOnly="@Model.OverdueOnly"
+                           asp-route-page="@i">@i</a>
+                    </li>
+                }
+                <li class="page-item @(Model.CurrentPage >= totalPages ? "disabled" : "")">
+                    <a class="page-link rounded-3 border-border-light bg-surface-light text-dark shadow-none" 
+                       asp-action="AllTasks"
+                       asp-route-searchTerm="@Model.SearchTerm"
+                       asp-route-statusFilter="@Model.StatusFilter"
+                       asp-route-priorityFilter="@Model.PriorityFilter"
+                       asp-route-projectFilter="@Model.ProjectFilter"
+                       asp-route-assignedToFilter="@Model.AssignedToFilter"
+                       asp-route-dueDateFilter="@Model.DueDateFilter?.ToString("yyyy-MM-dd")"
+                       asp-route-overdueOnly="@Model.OverdueOnly"
+                       asp-route-page="@(Model.CurrentPage + 1)" 
+                       aria-label="Next">
+                        <span class="material-symbols-outlined" style="font-size: 16px; vertical-align: middle;">chevron_right</span>
+                    </a>
+                </li>
+            </ul>
+            <p class="text-center text-muted-light small mt-1">
+                Page @Model.CurrentPage of @totalPages
+                @if (Model.HasActiveFilters)
+                {
+                    <span class="ms-2">• Filters applied</span>
+                }
+            </p>
+        </nav>
+    }
+</div>
+
+@Html.AntiForgeryToken()
+
+<div class="modal fade" id="bulkDeleteTasksModal" tabindex="-1" aria-labelledby="bulkDeleteTasksModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-soft rounded-4">
+            <div class="modal-header border-bottom border-border-light">
+                <h5 class="modal-title font-display fw-bold text-dark" id="bulkDeleteTasksModalLabel">Delete selected tasks?</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body text-muted-light small">
+                The selected tasks will be permanently deleted. This cannot be undone.
+            </div>
+            <div class="modal-footer border-top border-border-light">
+                <button type="button" class="btn btn-light border border-border-light" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-danger" id="bulk-delete-confirm-btn">Delete tasks</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- JavaScript for Filter Management and Bulk Operations -->
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Auto-submit search form on input with debounce
+    const searchInput = document.querySelector('#search-form input[name="searchTerm"]');
+    if (searchInput) {
+        let timeout;
+        searchInput.addEventListener('input', function() {
+            clearTimeout(timeout);
+            timeout = setTimeout(() => {
+                updateHiddenFields();
+                document.getElementById('search-form').submit();
+            }, 500);
+        });
+    }
+
+    // Update hidden fields when filter form changes
+    const filterForm = document.getElementById('filter-form');
+    if (filterForm) {
+        filterForm.addEventListener('change', function() {
+            updateSearchForm();
+        });
+    }
+
+    // Bulk Operations Functionality
+    initializeBulkOperations();
+});
+
+function updateHiddenFields() {
+    const filterForm = document.getElementById('filter-form');
+    const searchForm = document.getElementById('search-form');
+    
+    if (filterForm && searchForm) {
+        // Update hidden fields in search form
+        const filters = ['statusFilter', 'priorityFilter', 'projectFilter', 'assignedToFilter', 'dueDateFilter', 'overdueOnly'];
+        filters.forEach(filter => {
+            const input = filterForm.querySelector(`[name="${filter}"]`);
+            const hidden = searchForm.querySelector(`[name="${filter}"]`);
+            if (input && hidden) {
+                if (input.type === 'checkbox') {
+                    hidden.value = input.checked ? 'true' : '';
+                } else {
+                    hidden.value = input.value;
+                }
+            }
+        });
+    }
+}
+
+function updateSearchForm() {
+    const filterForm = document.getElementById('filter-form');
+    const searchForm = document.getElementById('search-form');
+    
+    if (filterForm && searchForm) {
+        // Update search term in filter form
+        const searchInput = searchForm.querySelector('input[name="searchTerm"]');
+        const hiddenSearch = filterForm.querySelector('input[name="searchTerm"]');
+        if (searchInput && hiddenSearch) {
+            hiddenSearch.value = searchInput.value;
+        }
+    }
+}
+
+function clearFilter(filterName) {
+    const url = new URL(window.location);
+    url.searchParams.delete(filterName);
+    window.location.href = url.toString();
+}
+
+function initializeBulkOperations() {
+    const checkboxes = document.querySelectorAll('.task-select-checkbox');
+    const selectAllTasks = document.getElementById('select-all-tasks');
+    const selectAllPastTasks = document.getElementById('select-all-past-tasks');
+    const bulkToolbar = document.getElementById('bulk-operations-toolbar');
+    const selectedCount = document.getElementById('selected-count');
+
+    // Update selected count and toolbar visibility
+    function updateBulkToolbar() {
+        const selected = document.querySelectorAll('.task-select-checkbox:checked');
+        const count = selected.length;
+        
+        selectedCount.textContent = `${count} selected`;
+        bulkToolbar.style.display = count > 0 ? 'flex' : 'none';
+        
+        // Update select all checkboxes
+        const presentCheckboxes = document.querySelectorAll('.task-list:first-of-type .task-select-checkbox');
+        const pastCheckboxes = document.querySelectorAll('.task-list:last-of-type .task-select-checkbox');
+        
+        if (presentCheckboxes.length > 0) {
+            selectAllTasks.checked = Array.from(presentCheckboxes).every(cb => cb.checked);
+            selectAllTasks.indeterminate = !selectAllTasks.checked && Array.from(presentCheckboxes).some(cb => cb.checked);
+        }
+        
+        if (pastCheckboxes.length > 0) {
+            selectAllPastTasks.checked = Array.from(pastCheckboxes).every(cb => cb.checked);
+            selectAllPastTasks.indeterminate = !selectAllPastTasks.checked && Array.from(pastCheckboxes).some(cb => cb.checked);
+        }
+    }
+
+    // Individual checkbox changes
+    checkboxes.forEach(checkbox => {
+        checkbox.addEventListener('change', updateBulkToolbar);
+    });
+
+    // Select all functionality
+    selectAllTasks?.addEventListener('change', function() {
+        const presentCheckboxes = document.querySelectorAll('.task-list:first-of-type .task-select-checkbox');
+        presentCheckboxes.forEach(cb => cb.checked = this.checked);
+        updateBulkToolbar();
+    });
+
+    selectAllPastTasks?.addEventListener('change', function() {
+        const pastCheckboxes = document.querySelectorAll('.task-list:last-of-type .task-select-checkbox');
+        pastCheckboxes.forEach(cb => cb.checked = this.checked);
+        updateBulkToolbar();
+    });
+
+    // Bulk status change
+    document.querySelectorAll('.bulk-status-change').forEach(link => {
+        link.addEventListener('click', function(e) {
+            e.preventDefault();
+            const status = this.dataset.status;
+            performBulkOperation('status', status);
+        });
+    });
+
+    // Bulk priority change
+    document.querySelectorAll('.bulk-priority-change').forEach(link => {
+        link.addEventListener('click', function(e) {
+            e.preventDefault();
+            const priority = this.dataset.priority;
+            performBulkOperation('priority', priority);
+        });
+    });
+
+    // Bulk delete (modal confirmation)
+    document.getElementById('bulk-delete-btn')?.addEventListener('click', function() {
+        const selected = document.querySelectorAll('.task-select-checkbox:checked');
+        if (selected.length === 0) return;
+        const modalEl = document.getElementById('bulkDeleteTasksModal');
+        if (modalEl) new bootstrap.Modal(modalEl).show();
+    });
+
+    document.getElementById('bulk-delete-confirm-btn')?.addEventListener('click', function() {
+        const modalEl = document.getElementById('bulkDeleteTasksModal');
+        bootstrap.Modal.getInstance(modalEl)?.hide();
+        performBulkOperation('delete');
+    });
+}
+
+function performBulkOperation(operation, value) {
+    const selected = document.querySelectorAll('.task-select-checkbox:checked');
+    if (selected.length === 0) return;
+
+    const tasks = Array.from(selected).map(cb => ({
+        id: cb.value,
+        projectId: cb.dataset.projectId
+    }));
+
+    const data = {
+        operation: operation,
+        value: value,
+        tasks: tasks
+    };
+
+    // Get anti-forgery token
+    const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value;
+
+    fetch('/ProjectTask/BulkOperation', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'RequestVerificationToken': token || ''
+        },
+        body: JSON.stringify(data)
+    })
+    .then(response => response.json())
+    .then(result => {
+        if (result.success) {
+            VelocityToast.success(`Successfully ${operation}d ${tasks.length} task(s)`);
+            // Refresh the page to show updated results
+            setTimeout(() => window.location.reload(), 1000);
+        } else {
+            VelocityToast.error(result.message || 'Operation failed');
+        }
+    })
+    .catch(error => {
+        console.error('Bulk operation error:', error);
+        VelocityToast.error('An error occurred during the bulk operation');
+    });
+}
+</script>
+

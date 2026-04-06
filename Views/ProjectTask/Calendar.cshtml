@@ -1,0 +1,150 @@
+@{
+    ViewData["Title"] = "Task Calendar";
+}
+
+<div class="mx-auto pb-5" style="max-width: 1400px; height: calc(100vh - 120px); display: flex; flex-direction: column;">
+    <nav class="mb-3 flex-shrink-0" aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a asp-controller="Home" asp-action="Dashboard" class="text-decoration-none text-muted">Dashboard</a></li>
+            <li class="breadcrumb-item active text-dark" aria-current="page">Calendar</li>
+        </ol>
+    </nav>
+
+    <div class="mb-4 d-flex align-items-center justify-content-between flex-wrap gap-3 flex-shrink-0">
+        <div>
+            <h2 class="font-display fw-bold fs-3 text-dark tracking-tight mb-1 d-flex align-items-center gap-2">
+                <span class="material-symbols-outlined text-primary fs-3">calendar_month</span>
+                Task Calendar
+            </h2>
+            <p class="text-muted-light small mb-0">Visualize all your cross-project task deadlines in one place.</p>
+        </div>
+    </div>
+
+    <!-- Calendar Container -->
+    <div class="bg-surface-light rounded-4 shadow-soft border border-border-light flex-grow-1 p-4 overflow-hidden d-flex flex-column">
+        <div id="calendar" class="flex-grow-1 h-100"></div>
+    </div>
+</div>
+
+@section Scripts {
+    <!-- FullCalendar core + standard plugins -->
+    <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.js"></script>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            var calendarEl = document.getElementById('calendar');
+
+            var calendar = new FullCalendar.Calendar(calendarEl, {
+                initialView: 'dayGridMonth',
+                headerToolbar: {
+                    left: 'prev,next today',
+                    center: 'title',
+                    right: 'dayGridMonth,timeGridWeek,listWeek'
+                },
+                themeSystem: 'standard',
+                height: '100%',
+                buttonText: {
+                    today: 'Today',
+                    month: 'Month',
+                    week: 'Week',
+                    list: 'List'
+                },
+                events: '@Url.Action("GetCalendarEvents", "ProjectTask")',
+                eventClick: function(info) {
+                    info.jsEvent.preventDefault(); // don't let the browser navigate
+                    
+                    if (info.event.url) {
+                        window.location.href = info.event.url;
+                    }
+                },
+                eventDidMount: function(info) {
+                    // Add tooltips or custom styling if needed
+                    info.el.setAttribute('title', info.event.title);
+                }
+            });
+
+            calendar.render();
+
+            // Observe theme changes to trigger calendar re-render or CSS adjustments
+            const observer = new MutationObserver((mutations) => {
+                mutations.forEach((mutation) => {
+                    if (mutation.attributeName === 'data-theme') {
+                        calendar.render();
+                    }
+                });
+            });
+            observer.observe(document.documentElement, { attributes: true });
+        });
+    </script>
+    
+    <style>
+        /* Customizing FullCalendar to match Velocity Design System */
+        .fc {
+            font-family: var(--font-body);
+        }
+        .fc-theme-standard .fc-scrollgrid {
+            border: 1px solid var(--velocity-border-light);
+        }
+        .fc-theme-standard td, .fc-theme-standard th {
+            border-color: var(--velocity-border-light);
+        }
+        .fc-col-header-cell-cushion {
+            color: var(--velocity-text-light);
+            font-weight: 600;
+            padding: 8px 0 !important;
+            text-decoration: none;
+        }
+        .fc-daygrid-day-number {
+            color: var(--velocity-muted-light);
+            text-decoration: none;
+            font-size: 0.85rem;
+            font-weight: 500;
+            padding: 8px !important;
+        }
+        .fc-button-primary {
+            background-color: var(--velocity-bg-light) !important;
+            border-color: var(--velocity-border-light) !important;
+            color: var(--velocity-text-light) !important;
+            text-transform: capitalize;
+            font-weight: 500;
+            box-shadow: none !important;
+        }
+        .fc-button-primary:hover, .fc-button-active {
+            background-color: var(--bs-primary) !important;
+            border-color: var(--bs-primary) !important;
+            color: white !important;
+        }
+        .fc-toolbar-title {
+            font-family: var(--font-display);
+            font-weight: 700 !important;
+            color: var(--velocity-text-light);
+            font-size: 1.25rem !important;
+        }
+        .fc-day-today {
+            background-color: rgba(var(--bs-primary-rgb), 0.05) !important;
+        }
+        .fc-event {
+            cursor: pointer;
+            border-radius: 4px;
+            padding: 2px 4px;
+            font-size: 0.75rem;
+            font-weight: 500;
+            transition: transform 0.2s;
+        }
+        .fc-event:hover {
+            transform: scale(1.02);
+            filter: brightness(1.1);
+        }
+        
+        [data-theme="dark"] .fc-theme-standard .fc-popover {
+            background-color: var(--velocity-surface-light);
+            border-color: var(--velocity-border-light);
+        }
+        [data-theme="dark"] .fc-theme-standard .fc-popover-header {
+            background-color: var(--velocity-bg-light);
+        }
+        [data-theme="dark"] .fc-event {
+            box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+        }
+    </style>
+}

@@ -1,0 +1,604 @@
+@model MvcProject.ViewModels.ProjectTask.ProjectTaskDetailViewModel
+@{
+    ViewData["Title"] = Model.Title;
+    var currentUserId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+}
+
+<div class="mx-auto pb-5" style="max-width: 1000px;">
+    <!-- Navigation / Breadcrumbs -->
+    <nav class="mb-4" aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a asp-controller="Projects" asp-action="Index" class="text-decoration-none text-muted">Projects</a></li>
+            <li class="breadcrumb-item"><a asp-controller="Projects" asp-action="Details" asp-route-projectId="@Model.ProjectId" class="text-decoration-none text-muted">@Model.ProjectTitle</a></li>
+            <li class="breadcrumb-item active text-dark" aria-current="page">@Model.Title</li>
+        </ol>
+    </nav>
+
+    <div class="row g-4">
+        <!-- Main Content -->
+        <div class="col-lg-8">
+            <div class="bg-surface-light rounded-4 border border-border-light p-4 shadow-soft">
+                <div class="d-flex align-items-center justify-content-between mb-4">
+                    <h1 class="font-display fw-bold text-dark fs-3 mb-0">@Model.Title</h1>
+                    <div class="d-flex align-items-center gap-2">
+                        @if (Model.CanEditDelete)
+                        {
+                            <a asp-action="Edit" asp-route-id="@Model.Id" asp-route-projectId="@Model.ProjectId" class="btn btn-light bg-white border shadow-sm btn-sm fw-semibold">
+                                <span class="material-symbols-outlined fs-6 align-middle me-1">edit</span>Edit
+                            </a>
+                            <form id="delete-task-form" asp-action="Delete" asp-route-id="@Model.Id" asp-route-projectId="@Model.ProjectId" method="post" class="d-inline">
+                                @Html.AntiForgeryToken()
+                                <button type="button" class="btn btn-light bg-white border text-danger shadow-sm btn-sm fw-semibold" data-bs-toggle="modal" data-bs-target="#deleteTaskModal">
+                                    <span class="material-symbols-outlined fs-6 align-middle me-1">delete</span>Delete
+                                </button>
+                            </form>
+                        }
+                    </div>
+                </div>
+
+                <div class="mb-4">
+                    <h5 class="text-dark fw-bold small text-uppercase tracking-wider mb-2">Description</h5>
+                    <div class="text-muted-light">
+                        @if (string.IsNullOrWhiteSpace(Model.Description))
+                        {
+                            <p class="fst-italic opacity-50">No description provided.</p>
+                        }
+                        else
+                        {
+                            <div class="text-break mb-0" style="white-space: pre-wrap;">@Model.Description</div>
+                        }
+                    </div>
+                </div>
+
+                <hr class="border-border-light my-4">
+
+                <!-- Attachments Section -->
+                <div>
+                    <div class="d-flex align-items-center justify-content-between mb-3">
+                        <h5 class="text-dark fw-bold small text-uppercase tracking-wider mb-0">Attachments (@Model.Attachments.Count)</h5>
+                    </div>
+                    
+                    @if (Model.Attachments.Any())
+                    {
+                        <div class="d-flex flex-column gap-2">
+                            @foreach (var attachment in Model.Attachments)
+                            {
+                                <div class="d-flex align-items-center justify-content-between p-3 rounded-3 border border-border-light bg-white shadow-sm">
+                                    <div class="d-flex align-items-center gap-3">
+                                        <div class="rounded bg-light p-2 d-flex align-items-center justify-content-center">
+                                            <span class="material-symbols-outlined text-primary">description</span>
+                                        </div>
+                                        <div>
+                                            <p class="fw-medium text-dark small mb-0">@attachment.FileName</p>
+                                            <p class="text-muted-light extra-small mb-0">@attachment.SizeDisplay • @attachment.UploadedAt.ToString("MMM dd, yyyy")</p>
+                                        </div>
+                                    </div>
+                                    <a asp-action="DownloadAttachment" asp-route-id="@attachment.Id" asp-route-projectId="@Model.ProjectId" class="btn btn-link p-2 text-primary shadow-none">
+                                        <span class="material-symbols-outlined">download</span>
+                                    </a>
+                                </div>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="text-center py-4 rounded-3 border border-border-light border-dashed">
+                            <span class="material-symbols-outlined text-muted-light opacity-50 fs-1">folder_off</span>
+                            <p class="text-muted-light small mb-0 mt-2">No attachments found.</p>
+                        </div>
+                    }
+                </div>
+
+                <hr class="border-border-light my-4">
+
+                <!-- Comments Section -->
+                <div id="comments-section">
+                    <div class="d-flex align-items-center justify-content-between mb-3">
+                        <h5 class="text-dark fw-bold small text-uppercase tracking-wider mb-0">
+                            Comments <span id="comments-count" class="text-muted-light fw-normal">(0)</span>
+                        </h5>
+                        <span id="signalr-status" class="badge rounded-pill bg-secondary-subtle text-secondary extra-small">Connecting...</span>
+                    </div>
+
+                    <!-- Comment Input -->
+                    <div class="d-flex gap-3 mb-4">
+                        <div class="rounded-circle bg-primary d-flex align-items-center justify-content-center flex-shrink-0" style="width: 36px; height: 36px;">
+                            <span class="material-symbols-outlined text-white" style="font-size: 18px;">person</span>
+                        </div>
+                        <div class="flex-grow-1">
+                            <div class="input-group">
+                                <input type="text" id="comment-input" class="form-control form-control-sm border-border-light rounded-start-3"
+                                       placeholder="Write a comment..." maxlength="2000"
+                                       style="border-right: none;" />
+                                <button id="comment-send-btn" class="btn btn-primary btn-sm px-3 rounded-end-3" disabled>
+                                    <span class="material-symbols-outlined" style="font-size: 18px;">send</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Comments List -->
+                    <div id="comments-list" class="d-flex flex-column gap-3">
+                        <div id="comments-loading" class="text-center py-4">
+                            <div class="spinner-border spinner-border-sm text-muted" role="status">
+                                <span class="visually-hidden">Loading...</span>
+                            </div>
+                            <p class="text-muted-light small mb-0 mt-2">Loading comments...</p>
+                        </div>
+                    </div>
+
+                    <!-- Empty State -->
+                    <div id="comments-empty" class="text-center py-4 rounded-3 border border-border-light border-dashed" style="display: none;">
+                        <span class="material-symbols-outlined text-muted-light opacity-50 fs-1">chat_bubble_outline</span>
+                        <p class="text-muted-light small mb-0 mt-2">No comments yet. Be the first to comment!</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sidebar Info -->
+        <div class="col-lg-4">
+            <div class="d-flex flex-column gap-4">
+                <div class="bg-surface-light rounded-4 border border-border-light p-4 shadow-soft">
+                    <h5 class="text-dark fw-bold small text-uppercase tracking-wider mb-3">Task Details</h5>
+                    
+                    <div class="d-flex flex-column gap-3">
+                        <div class="mb-3">
+                            <p class="extra-small tracking-wider text-muted-light text-uppercase fw-bold mb-2">Status</p>
+                            <div class="d-flex flex-column gap-2">
+                                @{
+                                    var statusClass = Model.Status switch {
+                                        MvcProject.Models.Enums.TaskStatus.Done => "bg-success-subtle text-success",
+                                        MvcProject.Models.Enums.TaskStatus.InProgress => "bg-primary-subtle text-primary",
+                                        _ => "bg-secondary-subtle text-secondary"
+                                    };
+                                }
+                                <div class="d-flex align-items-center justify-content-between">
+                                    <span id="statusBadge" class="badge rounded-pill fw-semibold @statusClass" style="font-size: 0.75rem;">@Model.Status</span>
+                                </div>
+                                
+                                @if (Model.CanChangeStatus)
+                                {
+                                    <form asp-controller="ProjectTask" asp-action="UpdateStatus" method="post">
+                                        <input type="hidden" name="id" value="@Model.Id" />
+                                        <input type="hidden" name="projectId" value="@Model.ProjectId" />
+                                        <div class="d-flex gap-2 mt-1">
+                                            <select id="statusSelect" name="status" class="form-select form-select-sm text-dark extra-small">
+                                                @foreach (var status in Enum.GetValues<MvcProject.Models.Enums.TaskStatus>())
+                                                {
+                                                    <!option value="@((int)status)" @(status == Model.Status ? "selected" : "")>@status</!option>
+                                                }
+                                            </select>
+                                            <button type="submit" id="saveStatusBtn" class="btn btn-primary btn-sm px-3 shadow-none fw-bold" style="font-size: 0.7rem;">
+                                                Save
+                                            </button>
+                                        </div>
+                                    </form>
+                                }
+                            </div>
+                        </div>
+
+                        <div>
+                            <p class="extra-small tracking-wider text-muted-light text-uppercase fw-bold mb-1">Priority</p>
+                            @{
+                                var priorityClass = Model.Priority switch {
+                                    MvcProject.Models.Enums.TaskPriority.High => "bg-danger-subtle text-danger",
+                                    MvcProject.Models.Enums.TaskPriority.Medium => "bg-warning-subtle text-warning",
+                                    _ => "bg-info-subtle text-info"
+                                };
+                            }
+                            <span class="badge rounded-pill fw-semibold @priorityClass" style="font-size: 0.75rem;">@Model.Priority</span>
+                        </div>
+
+                        <div>
+                            <p class="extra-small tracking-wider text-muted-light text-uppercase fw-bold mb-1">Due Date</p>
+                            <div class="d-flex align-items-center gap-2 text-dark fw-medium small">
+                                <span class="material-symbols-outlined fs-6">calendar_today</span>
+                                @(Model.Deadline?.ToString("MMM dd, yyyy") ?? "No deadline")
+                            </div>
+                        </div>
+
+                        <div>
+                            <p class="extra-small tracking-wider text-muted-light text-uppercase fw-bold mb-2">Assignee</p>
+                            <div class="d-flex align-items-center gap-2">
+                                @if (!string.IsNullOrWhiteSpace(Model.AssigneePhotoUrl))
+                                {
+                                    <img src="@Model.AssigneePhotoUrl" alt="Assignee" class="rounded-circle border border-border-light" style="width: 32px; height: 32px; object-fit: cover;">
+                                }
+                                else
+                                {
+                                    <div class="rounded-circle bg-light border border-border-light d-flex align-items-center justify-content-center text-muted-light" style="width: 32px; height: 32px;">
+                                        <span class="material-symbols-outlined" style="font-size: 16px;">person</span>
+                                    </div>
+                                }
+                                <div class="min-w-0">
+                                    <p class="fw-semibold text-dark small mb-0 text-truncate">@Model.AssigneeName</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="deleteTaskModal" tabindex="-1" aria-labelledby="deleteTaskModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-soft rounded-4">
+            <div class="modal-header border-bottom border-border-light">
+                <h5 class="modal-title font-display fw-bold text-dark" id="deleteTaskModalLabel">Delete task?</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body text-muted-light small">
+                This will permanently delete <strong class="text-dark">@Model.Title</strong> and its attachments. This cannot be undone.
+            </div>
+            <div class="modal-footer border-top border-border-light">
+                <button type="button" class="btn btn-light border border-border-light" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-danger" id="deleteTaskConfirmBtn">Delete task</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="deleteCommentModal" tabindex="-1" aria-labelledby="deleteCommentModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-soft rounded-4">
+            <div class="modal-header border-bottom border-border-light">
+                <h5 class="modal-title font-display fw-bold text-dark" id="deleteCommentModalLabel">Delete comment?</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body text-muted-light small">
+                Remove this comment permanently? This cannot be undone.
+            </div>
+            <div class="modal-footer border-top border-border-light">
+                <button type="button" class="btn btn-light border border-border-light" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-danger" id="deleteCommentConfirmBtn">Delete comment</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Styles consolidated in site.css -->
+
+@section Scripts {
+    <script>
+        (function () {
+            const taskId = @Model.Id;
+            const currentUserId = '@Html.Raw(currentUserId)';
+            const commentsList = document.getElementById('comments-list');
+            const commentsLoading = document.getElementById('comments-loading');
+            const commentsEmpty = document.getElementById('comments-empty');
+            const commentsCount = document.getElementById('comments-count');
+            const commentInput = document.getElementById('comment-input');
+            const commentSendBtn = document.getElementById('comment-send-btn');
+            const signalrStatus = document.getElementById('signalr-status');
+
+            let commentCount = 0;
+            let pendingCommentCard = null;
+
+            document.getElementById('deleteTaskConfirmBtn')?.addEventListener('click', function () {
+                document.getElementById('delete-task-form')?.submit();
+            });
+
+            document.getElementById('deleteCommentModal')?.addEventListener('hidden.bs.modal', function () {
+                pendingCommentCard = null;
+            });
+
+            document.getElementById('deleteCommentConfirmBtn')?.addEventListener('click', async function () {
+                const card = pendingCommentCard;
+                const modalEl = document.getElementById('deleteCommentModal');
+                const modal = modalEl ? bootstrap.Modal.getInstance(modalEl) : null;
+                if (!card) {
+                    modal?.hide();
+                    return;
+                }
+                const commentId = card.dataset.commentId;
+                try {
+                    const res = await fetch('/api/Comment/' + commentId, { method: 'DELETE' });
+                    if (!res.ok) throw new Error('Failed');
+                    card.remove();
+                    updateCount(Math.max(0, commentCount - 1));
+                    VelocityToast.success('Comment deleted.');
+                } catch (err) {
+                    VelocityToast.error('Failed to delete comment.');
+                } finally {
+                    pendingCommentCard = null;
+                    modal?.hide();
+                }
+            });
+
+            // -- Helpers --
+            function formatTimeAgo(dateStr) {
+                const date = new Date(dateStr);
+                const now = new Date();
+                const seconds = Math.floor((now - date) / 1000);
+                if (seconds < 60) return 'just now';
+                const minutes = Math.floor(seconds / 60);
+                if (minutes < 60) return minutes + 'm ago';
+                const hours = Math.floor(minutes / 60);
+                if (hours < 24) return hours + 'h ago';
+                const days = Math.floor(hours / 24);
+                if (days < 7) return days + 'd ago';
+                return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+            }
+
+            function escapeHtml(text) {
+                const div = document.createElement('div');
+                div.textContent = text;
+                return div.innerHTML;
+            }
+
+            function updateCount(count) {
+                commentCount = count;
+                commentsCount.textContent = '(' + count + ')';
+                commentsEmpty.style.display = count === 0 ? '' : 'none';
+            }
+
+            function createCommentHtml(comment, highlight) {
+                const isOwner = comment.userId === currentUserId;
+                const highlightClass = highlight ? ' comment-highlight' : '';
+                return `
+                    <div class="comment-card d-flex gap-3 p-3 rounded-3 border border-border-light bg-white${highlightClass}" data-comment-id="${comment.id}">
+                        <div class="rounded-circle bg-primary-subtle d-flex align-items-center justify-content-center flex-shrink-0" style="width: 32px; height: 32px;">
+                            <span class="material-symbols-outlined text-primary" style="font-size: 16px;">person</span>
+                        </div>
+                        <div class="flex-grow-1 min-w-0">
+                            <div class="d-flex align-items-center justify-content-between mb-1">
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="fw-semibold text-dark small">${escapeHtml(comment.authorName)}</span>
+                                    <span class="text-muted-light extra-small">${formatTimeAgo(comment.createdAt)}</span>
+                                </div>
+                                ${isOwner ? `
+                                <div class="comment-actions d-flex gap-1">
+                                    <button class="btn btn-link btn-sm p-0 text-muted comment-edit-btn" title="Edit">
+                                        <span class="material-symbols-outlined" style="font-size: 16px;">edit</span>
+                                    </button>
+                                    <button class="btn btn-link btn-sm p-0 text-danger comment-delete-btn" title="Delete">
+                                        <span class="material-symbols-outlined" style="font-size: 16px;">delete</span>
+                                    </button>
+                                </div>` : ''}
+                            </div>
+                            <p class="comment-content text-dark small mb-0" style="white-space: pre-wrap; word-break: break-word;">${escapeHtml(comment.content)}</p>
+                        </div>
+                    </div>
+                `;
+            }
+
+            // -- Load existing comments --
+            async function loadComments() {
+                try {
+                    const res = await fetch('/api/Comment/' + taskId);
+                    if (!res.ok) throw new Error('Failed to load');
+                    const comments = await res.json();
+                    commentsLoading.remove();
+                    comments.forEach(c => {
+                        commentsList.insertAdjacentHTML('beforeend', createCommentHtml(c, false));
+                    });
+                    updateCount(comments.length);
+                    bindCommentActions();
+                } catch (err) {
+                    commentsLoading.innerHTML = '<p class="text-danger small mb-0">Failed to load comments.</p>';
+                    console.error('Comment load error:', err);
+                }
+            }
+
+            // -- Post comment --
+            async function postComment() {
+                const content = commentInput.value.trim();
+                if (!content) return;
+
+                commentSendBtn.disabled = true;
+                commentInput.disabled = true;
+
+                try {
+                    const res = await fetch('/api/Comment', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ taskId: taskId, content: content })
+                    });
+                    if (!res.ok) throw new Error('Failed to post');
+                    commentInput.value = '';
+                } catch (err) {
+                    VelocityToast.error('Failed to post comment. Please try again.');
+                } finally {
+                    commentSendBtn.disabled = !commentInput.value.trim();
+                    commentInput.disabled = false;
+                    commentInput.focus();
+                }
+            }
+
+            // -- Edit comment --
+            async function editComment(card) {
+                const contentEl = card.querySelector('.comment-content');
+                const oldContent = contentEl.textContent;
+                const commentId = card.dataset.commentId;
+
+                const input = document.createElement('input');
+                input.type = 'text';
+                input.className = 'form-control form-control-sm';
+                input.value = oldContent;
+                input.maxLength = 2000;
+
+                const btnGroup = document.createElement('div');
+                btnGroup.className = 'd-flex gap-2 mt-2';
+                btnGroup.innerHTML = `
+                    <button class="btn btn-primary btn-sm px-3 save-edit-btn">Save</button>
+                    <button class="btn btn-light btn-sm px-3 cancel-edit-btn">Cancel</button>
+                `;
+
+                contentEl.replaceWith(input);
+                input.after(btnGroup);
+                input.focus();
+                input.select();
+
+                const save = async () => {
+                    const newContent = input.value.trim();
+                    if (!newContent || newContent === oldContent) {
+                        cancel();
+                        return;
+                    }
+                    try {
+                        const res = await fetch('/api/Comment/' + commentId, {
+                            method: 'PUT',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ content: newContent })
+                        });
+                        if (!res.ok) throw new Error('Failed');
+                    } catch (err) {
+                        VelocityToast.error('Failed to update comment.');
+                        cancel();
+                    }
+                };
+
+                const cancel = () => {
+                    const p = document.createElement('p');
+                    p.className = 'comment-content text-dark small mb-0';
+                    p.style.whiteSpace = 'pre-wrap';
+                    p.style.wordBreak = 'break-word';
+                    p.textContent = oldContent;
+                    btnGroup.remove();
+                    input.replaceWith(p);
+                };
+
+                btnGroup.querySelector('.save-edit-btn').addEventListener('click', save);
+                btnGroup.querySelector('.cancel-edit-btn').addEventListener('click', cancel);
+                input.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') save();
+                    if (e.key === 'Escape') cancel();
+                });
+            }
+
+            // -- Delete comment (confirmation modal) --
+            function deleteComment(card) {
+                pendingCommentCard = card;
+                const modalEl = document.getElementById('deleteCommentModal');
+                if (!modalEl) return;
+                let m = bootstrap.Modal.getInstance(modalEl);
+                if (!m) m = new bootstrap.Modal(modalEl);
+                m.show();
+            }
+
+            // -- Bind actions to comment cards --
+            function bindCommentActions() {
+                commentsList.querySelectorAll('.comment-card').forEach(card => {
+                    const editBtn = card.querySelector('.comment-edit-btn');
+                    const deleteBtn = card.querySelector('.comment-delete-btn');
+                    if (editBtn && !editBtn._bound) {
+                        editBtn.addEventListener('click', () => editComment(card));
+                        editBtn._bound = true;
+                    }
+                    if (deleteBtn && !deleteBtn._bound) {
+                        deleteBtn.addEventListener('click', () => deleteComment(card));
+                        deleteBtn._bound = true;
+                    }
+                });
+            }
+
+            // -- Input events --
+            commentInput.addEventListener('input', () => {
+                commentSendBtn.disabled = !commentInput.value.trim();
+            });
+            commentInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' && commentInput.value.trim()) postComment();
+            });
+            commentSendBtn.addEventListener('click', postComment);
+
+            // -- SignalR Connection (isolated to not crash loadComments) --
+            async function initSignalR() {
+                if (typeof signalR === 'undefined') {
+                    console.warn('SignalR library not loaded');
+                    signalrStatus.className = 'badge rounded-pill bg-danger-subtle text-danger extra-small';
+                    signalrStatus.textContent = 'Offline';
+                    return;
+                }
+
+                const connection = new signalR.HubConnectionBuilder()
+                    .withUrl('/hubs/comment')
+                    .withAutomaticReconnect()
+                    .build();
+
+                connection.on('ReceiveComment', (comment) => {
+                    commentsList.insertAdjacentHTML('beforeend', createCommentHtml(comment, true));
+                    updateCount(commentCount + 1);
+                    bindCommentActions();
+                    const newCard = commentsList.lastElementChild;
+                    if (newCard) newCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                });
+
+                connection.on('UpdateComment', (data) => {
+                    const card = commentsList.querySelector(`[data-comment-id="${data.id}"]`);
+                    if (card) {
+                        const input = card.querySelector('input.form-control');
+                        const btnGroup = card.querySelector('.save-edit-btn')?.closest('.d-flex');
+                        if (input) {
+                            const p = document.createElement('p');
+                            p.className = 'comment-content text-dark small mb-0';
+                            p.style.whiteSpace = 'pre-wrap';
+                            p.style.wordBreak = 'break-word';
+                            p.textContent = data.content;
+                            if (btnGroup) btnGroup.remove();
+                            input.replaceWith(p);
+                        } else {
+                            const contentEl = card.querySelector('.comment-content');
+                            if (contentEl) contentEl.textContent = data.content;
+                        }
+                        card.classList.add('comment-highlight');
+                        setTimeout(() => card.classList.remove('comment-highlight'), 2000);
+                    }
+                });
+
+                connection.on('DeleteComment', (data) => {
+                    const card = commentsList.querySelector(`[data-comment-id="${data.id}"]`);
+                    if (card) {
+                        card.style.transition = 'opacity 0.3s ease, max-height 0.3s ease';
+                        card.style.opacity = '0';
+                        card.style.maxHeight = card.offsetHeight + 'px';
+                        setTimeout(() => {
+                            card.style.maxHeight = '0';
+                            card.style.padding = '0';
+                            card.style.margin = '0';
+                            card.style.border = 'none';
+                        }, 150);
+                        setTimeout(() => {
+                            card.remove();
+                            updateCount(commentCount - 1);
+                        }, 400);
+                    }
+                });
+
+                connection.onreconnecting(() => {
+                    signalrStatus.className = 'badge rounded-pill bg-warning-subtle text-warning extra-small';
+                    signalrStatus.textContent = 'Reconnecting...';
+                });
+
+                connection.onreconnected(() => {
+                    signalrStatus.className = 'badge rounded-pill bg-success-subtle text-success extra-small';
+                    signalrStatus.textContent = 'Live';
+                    connection.invoke('JoinTaskGroup', taskId.toString());
+                });
+
+                connection.onclose(() => {
+                    signalrStatus.className = 'badge rounded-pill bg-danger-subtle text-danger extra-small';
+                    signalrStatus.textContent = 'Disconnected';
+                });
+
+                try {
+                    await connection.start();
+                    await connection.invoke('JoinTaskGroup', taskId.toString());
+                    signalrStatus.className = 'badge rounded-pill bg-success-subtle text-success extra-small';
+                    signalrStatus.textContent = 'Live';
+                } catch (err) {
+                    console.error('SignalR connection error:', err);
+                    signalrStatus.className = 'badge rounded-pill bg-danger-subtle text-danger extra-small';
+                    signalrStatus.textContent = 'Offline';
+                    setTimeout(() => initSignalR(), 5000);
+                }
+            }
+
+            // -- Init --
+            loadComments();
+            initSignalR();
+        })();
+    </script>
+}
