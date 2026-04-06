@@ -415,6 +415,27 @@ namespace MvcProject.Services
             var updatedCount = 0;
             var errors = new List<string>();
 
+            if (string.IsNullOrWhiteSpace(request.Operation))
+            {
+                return new BulkOperationResult
+                {
+                    Success = false,
+                    Message = "Operation is required"
+                };
+            }
+
+            var operation = request.Operation.ToLower();
+
+            // Validate that Value is provided for operations that require it
+            if (operation is "status" or "priority" && string.IsNullOrWhiteSpace(request.Value))
+            {
+                return new BulkOperationResult
+                {
+                    Success = false,
+                    Message = $"Value is required for '{request.Operation}' operation"
+                };
+            }
+
             foreach (var taskItem in request.Tasks)
             {
                 try
@@ -426,16 +447,26 @@ namespace MvcProject.Services
                         continue;
                     }
 
-                    // Check user permissions
-                    var userProjects = await _unitOfWork.Projects.GetProjectsForUserAsync(userId);
-                    var isProjectMember = userProjects.Any(p => p.Id == task.ProjectId);
-                    if (!isProjectMember)
+                    // Check user role-based permissions (not just membership)
+                    var projectUser = await _unitOfWork.ProjectUsers.GetByProjectAndUserAsync(task.ProjectId, userId);
+                    if (projectUser == null)
                     {
                         errors.Add($"Insufficient permissions for task {taskItem.Id}");
                         continue;
                     }
 
-                    bool success = request.Operation.ToLower() switch
+                    // "delete" and "priority" require Admin or Manager role,
+                    // matching the authorization on the individual endpoints.
+                    // "status" allows Members as well (assignees can update status).
+                    var isAdminOrManager = projectUser.Role == ProjectRole.Admin || projectUser.Role == ProjectRole.Manager;
+
+                    if (operation is "delete" or "priority" && !isAdminOrManager)
+                    {
+                        errors.Add($"Insufficient permissions to {operation} task {taskItem.Id}");
+                        continue;
+                    }
+
+                    bool success = operation switch
                     {
                         "status" => await UpdateTaskStatusAsync(taskItem.Id, taskItem.ProjectId, Enum.Parse<TaskStatus>(request.Value!), userId),
                         "priority" => await UpdateTaskPriorityAsync(taskItem.Id, taskItem.ProjectId, Enum.Parse<TaskPriority>(request.Value!), userId),
